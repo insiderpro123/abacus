@@ -9,6 +9,7 @@ const S = {data: null, view: 'current', q: '', open: null, edit: null, shut: new
 // packages grouped by their Inside Track 2.0 stage, as on Inside Track's Packages tab
 const STAGES = [['Pipeline', '#86B2EA'], ['Assessment', '#4C8FE0'], ['Execution', '#1663C7'], ['Collecting', '#12488C'], ['Collected', '#0B2A4A']];
 const NOLINK = 'Not in Inside Track';
+const BLANK = '<span class="pill blank" title="Pipeline is possible work: the steps start once it moves to Assessment or Execution">&ndash;</span>';
 const stageOf = p => { const it = p.inside_track_id != null && S.data.it[String(p.inside_track_id)]; return (it && it.stage) || NOLINK; };
 
 async function api(method, url, body) {
@@ -37,9 +38,10 @@ function render() {
   if (S.view === 'changes') return renderChanges();
   const steps = S.data.steps, rows = list();
   const at = new Array(steps.length + 1).fill(0);
-  const st = new Map(rows.map(p => { const s = state(p); at[s.cur]++; return [p.id, s]; }));
+  let pipe = 0;
+  const st = new Map(rows.map(p => { const s = state(p); if (stageOf(p) === 'Pipeline') pipe++; else at[s.cur]++; return [p.id, s]; }));
   $('#steps').hidden = false;
-  $('#steps').innerHTML = steps.map((s, i) => `<div class="step" data-tip="${esc(s.ticks.map(t => esc(t[1])).join('<br>'))}">
+  $('#steps').innerHTML = `<div class="step pipe" data-tip="Possible work. The steps start once it moves to Assessment or Execution in Inside Track."><span class="n">&#9679;</span><b>Pipeline</b><span class="c">${pipe}</span></div>` + steps.map((s, i) => `<div class="step" data-tip="${esc(s.ticks.map(t => esc(t[1])).join('<br>'))}">
       <span class="n">${i + 1}</span><b>${esc(s.title)}</b><span class="c">${at[i]}</span></div>`).join('') +
     `<div class="step fin"><span class="n">&#10003;</span><b>Finished</b><span class="c">${at[steps.length]}</span></div>`;
   if (!rows.length) {
@@ -63,7 +65,7 @@ function render() {
     let h = `<tr class="pk ${under ? 'under' : ''} ${open ? 'open' : ''} ${p.closed ? 'closed' : ''}" data-id="${p.id}">
       <td class="l">${under ? `<b>${esc(p.name)}</b><div class="sub">${esc(p.owner || '')}${p.owner ? extra : extra.replace(/^ · /, '')}`
         : `<b>${esc(p.customer)}</b><div class="sub">${esc(p.name)}${p.owner ? ` · ${esc(p.owner)}` : ''}${extra}`}</div></td>
-      ${s.steps.map((x, i) => `<td>${dot(x, i, s.cur)}</td>`).join('')}
+      ${s.steps.map((x, i) => `<td>${stageOf(p) === 'Pipeline' ? BLANK : dot(x, i, s.cur)}</td>`).join('')}
       <td class="l now ${fin ? 'fin' : ''}">${p.closed ? 'Closed' : conf(p) != null ? winPill(conf(p)) : fin ? 'Finished' : esc(steps[s.cur].title)}</td></tr>`;
     if (open) h += detail(p, s);
     return h;
@@ -90,7 +92,7 @@ function render() {
         const earliest = Math.min(...ps.map(p => st.get(p.id).cur));
         const cs = ps.map(conf), avgConf = cs.every(c => c != null) ? cs.reduce((t, c) => t + c, 0) / cs.length : null;
         return `<tr class="cust"><td class="l"><b>${esc(cust)}</b><div class="sub">${ps.length} packages</div></td>
-          ${comb.map((x, i) => `<td>${dot(x, i, -1)}</td>`).join('')}
+          ${comb.map((x, i) => `<td>${g === 'Pipeline' ? BLANK : dot(x, i, -1)}</td>`).join('')}
           <td class="l now">${avgConf != null ? winPill(avgConf) : earliest === steps.length ? 'Finished' : esc(steps[earliest].title)}</td></tr>` + ps.map(p => pkRow(p, true)).join('');
       }).join('');
     }).join('')}</tbody></table>`;
@@ -120,6 +122,7 @@ function detail(p, s) {
   const subs = p.subs || [];
   const showSubs = s.cur >= steps.findIndex(x => x.key === 'recommend') || subs.length;
   return `<tr class="det"><td colspan="${steps.length + 2}">
+    ${stageOf(p) === 'Pipeline' ? '<div class="pipe-note">Pipeline: possible work. The steps count once it moves to Assessment or Execution in Inside Track; tasks ticked now (the LOE, say) are kept.</div>' : ''}
     <div class="det-head"><span class="sub">${esc(dates)}${p.notes ? `${dates ? ' · ' : ''}${esc(p.notes)}` : ''}</span>
       <span class="spacer"></span>
       <button class="btn btn-ghost btn-sm" data-act="edit" data-id="${p.id}">Edit</button>
