@@ -63,4 +63,12 @@ DASHBOARDS = [
         "blurb": "Every project's Jamie meeting notes in one place: overviews and key action items.",
         "group": "process",
     },
+    {
+        "key": "inside_track",
+        "title": "Inside Track",
+        "emoji": "💷",
+        "endpoint": "inside_track.index",
+        "blurb": "Insider Pro's finance system: packages, cash and revenue, KPIs and Jira points. Has its own password.",
+        "group": "process",
+    },
 ]

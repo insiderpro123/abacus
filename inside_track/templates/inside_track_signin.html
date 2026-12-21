@@ -1,0 +1,25 @@
+{% extends "_inside_track_card.html" %}
+{% block title %}Sign in{% endblock %}
+{% block card %}
+{% if locked %}
+<div class="it-card">
+  <img src="{{ url_for('inside_track.static', filename='ip-logo.svg') }}" alt="Insider Pro">
+  <h1>Inside Track 2.0</h1>
+  <p class="sub">Locked</p>
+  <div class="hint">{{ locked }}</div>
+</div>
+{% else %}
+<form class="it-card" method="POST" action="{{ url_for('inside_track.signin') }}">
+  <img src="{{ url_for('inside_track.static', filename='ip-logo.svg') }}" alt="Insider Pro">
+  <h1>Inside Track 2.0</h1>
+  <p class="sub">Inside Track has its own password</p>
+  <label for="it-name">Your name</label>
+  <input type="text" id="it-name" name="name" value="{{ name or '' }}" autocomplete="name" maxlength="40" {% if not name %}autofocus{% endif %}>
+  <label for="it-pw">Inside Track password</label>
+  <input type="password" id="it-pw" name="password" autocomplete="current-password" {% if name %}autofocus{% endif %}>
+  <button type="submit">Sign in</button>
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  <div class="hint">Your name goes on the Changes tab beside anything you change.</div>
+</form>
+{% endif %}
+{% endblock %}

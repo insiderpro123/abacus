@@ -58,6 +58,7 @@ from dashboards import DASHBOARDS, GROUPS
 # The Tracking Dashboard (20 Oct 2026), the same package that runs inside
 # ARGUS. After _load_local_env(): tracking/models.py reads DATABASE_URL on import.
 from tracking import bp as tracking_bp
+from inside_track import bp as inside_track_bp
 import jira_client
 import jamie_client
 import jira_sync
@@ -151,6 +152,7 @@ init_db()  # create tables if missing (safe to call every start)
 # /tracking and /api/tracking/...; registering creates its six tables
 # (company, contact, activity, company_log, role_hook, setting) on the same database.
 app.register_blueprint(tracking_bp)
+app.register_blueprint(inside_track_bp)
 
 
 def _next_sub_num(s, parent_id):

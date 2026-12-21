@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inside Track 2.0</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('inside_track.static', filename='ip-logo.svg') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('inside_track.static', filename='style.css') }}?v=44">
+</head>
+<body>
+{# on the site: its amber TEST bar when run locally, then its nav strip #}
+{% if site_nav %}{% if is_test %}{% include "_test_banner.html" ignore missing %}{% endif %}{% set nav_active = "inside_track" %}{% include "_nav.html" %}{% endif %}
+
+<div class="ip-top">
+  <div class="ip-top-inner">
+    <div class="ip-brand">
+      <img src="{{ url_for('inside_track.static', filename='ip-logo.svg') }}" alt="Insider Pro">
+      <div class="ip-brand-div"></div>
+      <div class="ip-brand-title">
+        <span class="ip-brand-t1">Inside Track 2.0</span>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-view="packages" class="on">Packages</button>
+      <button data-view="financials">Financials</button>
+      <button data-view="headlines">Headlines</button>
+      <button data-view="kpis">KPIs</button>
+      <button data-view="jira">Jira</button>
+      <button data-view="changes">Changes</button>
+    </nav>
+    <div class="spacer"></div>
+    <button class="btn btn-ghost" id="pageFs" title="Fill the screen with Inside Track (Esc to leave)">Full screen</button>
+    <a class="btn btn-ghost" href="{{ url_for('inside_track.api_export') }}" title="Download every package with its cash and revenue by month">Export to Excel</a>
+    <button class="btn btn-primary" id="newBtn">+ New package</button>
+    {% if not open_mode %}<a class="btn btn-ghost" href="{{ url_for('inside_track.signout') }}" title="Sign out of Inside Track (the rest of the site stays signed in)">Sign out</a>{% endif %}
+  </div>
+  <div class="ip-bar" id="bar"></div>
+</div>
+
+<main class="wrap" id="main"><div class="loading">Loading Inside Track...</div></main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="dhead"><h2 id="dTitle">New work package</h2><button class="x" id="dClose" title="Close (Esc)">&times;</button></div>
+  <div class="dbody" id="dBody"></div>
+  <div class="dfoot">
+    <button class="btn btn-danger btn-sm" id="dDelete">Delete</button>
+    <button class="btn btn-ghost btn-sm" id="dNullify">Nullify</button>
+    <div class="spacer"></div>
+    <button class="btn btn-ghost" id="dCancel">Cancel</button>
+    <button class="btn btn-primary" id="dSave">Save package</button>
+  </div>
+</aside>
+<div class="toast" id="toast"></div>
+<div class="tip" id="tip"></div>
+
+<script src="{{ url_for('inside_track.static', filename='app.js') }}?v=44"></script>
+</body>
+</html>
