@@ -140,6 +140,17 @@ def it_packages() -> dict:
             for p in data.get("packages", []) if isinstance(p, dict) and not p.get("nullified")}
 
 
+LOCK_MSG = "Locked while the package is in Pipeline: only Kick-off is open until it moves to Assessment or Execution."
+
+
+def locked(p, step_key: str, its: dict | None = None) -> bool:
+    """In Pipeline (possible work) only Kick-off is open; every later step is locked."""
+    if step_key == STEPS[0]["key"] or p.get("inside_track_id") is None:
+        return False
+    it = (its if its is not None else it_packages()).get(str(p["inside_track_id"]))
+    return bool(it and it.get("stage") == "Pipeline")
+
+
 def state(p) -> dict:
     """Where a package is: the first step not fully ticked, and ticks done of all."""
     prog, skip = p.get("progress") or {}, p.get("skip") or {}
@@ -350,11 +361,14 @@ def api_progress():
     except (TypeError, ValueError):
         return jsonify({"error": "Needs a package"}), 400
     done = bool(body.get("done"))
+    its = it_packages()
 
     def go(data):
         p = _find(data, pid)
         if p is None:
             return False
+        if locked(p, key.split(".")[0], its):
+            return "locked"
         prog = p.setdefault("progress", {})
         if done and key not in prog:
             prog[key] = {"date": store.today(), "who": store.who()}
@@ -365,6 +379,8 @@ def api_progress():
         return True
 
     ok, data = store.mutate(go)
+    if ok == "locked":
+        return jsonify({"error": LOCK_MSG}), 400
     if not ok:
         return jsonify({"error": "That package no longer exists."}), 404
     return jsonify({"id": pid, "data": payload(data)})
@@ -379,10 +395,14 @@ def api_skip():
     if step is None or pid is None:
         return jsonify({"error": "Unknown step"}), 400
 
+    its = it_packages()
+
     def go(data):
         p = _find(data, pid)
         if p is None:
             return False
+        if locked(p, step["key"], its):
+            return "locked"
         sk = p.setdefault("skip", {})
         if skip and step["key"] not in sk:
             sk[step["key"]] = {"date": store.today(), "who": store.who()}
@@ -393,6 +413,8 @@ def api_skip():
         return True
 
     ok, data = store.mutate(go)
+    if ok == "locked":
+        return jsonify({"error": LOCK_MSG}), 400
     if not ok:
         return jsonify({"error": "That package no longer exists."}), 404
     return jsonify({"id": pid, "data": payload(data)})

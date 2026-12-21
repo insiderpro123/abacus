@@ -159,3 +159,7 @@ td.now .pill.conf{min-width:92px;max-width:none;width:auto;padding:0 10px}
 .pill.blank{background:transparent;border:1px dashed #D5DEE9;color:#B4C0CF}
 .step.pipe .n{background:#EAF2FC;color:#86B2EA;font-size:11px}
 .pipe-note{font-size:13px;color:#1D4E8F;background:#EEF5FD;border:1px solid #D6E6F8;border-radius:10px;padding:8px 12px;margin-bottom:10px}
+.pill.locked{background:#C3CEDB;color:#3E4C60;font-size:15px;cursor:not-allowed;
+  background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(255,255,255,.28) 6px 12px)}
+.col.locked{background:#EEF1F5;border-style:dashed;color:var(--slate-light)}
+.col.locked .h span:first-child{text-decoration:line-through;color:var(--slate-light)}

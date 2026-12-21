@@ -9,7 +9,8 @@ const S = {data: null, view: 'current', q: '', open: null, edit: null, shut: new
 // packages grouped by their Inside Track 2.0 stage, as on Inside Track's Packages tab
 const STAGES = [['Pipeline', '#86B2EA'], ['Assessment', '#4C8FE0'], ['Execution', '#1663C7'], ['Collecting', '#12488C'], ['Collected', '#0B2A4A']];
 const NOLINK = 'Not in Inside Track';
-const BLANK = '<span class="pill blank" title="Pipeline is possible work: the steps start once it moves to Assessment or Execution">&ndash;</span>';
+const LOCK = '<span class="pill locked" title="Locked in Pipeline: opens when the package moves to Assessment or Execution">&times;</span>';
+const isLocked = (p, i) => i > 0 && stageOf(p) === 'Pipeline';
 const stageOf = p => { const it = p.inside_track_id != null && S.data.it[String(p.inside_track_id)]; return (it && it.stage) || NOLINK; };
 
 async function api(method, url, body) {
@@ -65,7 +66,7 @@ function render() {
     let h = `<tr class="pk ${under ? 'under' : ''} ${open ? 'open' : ''} ${p.closed ? 'closed' : ''}" data-id="${p.id}">
       <td class="l">${under ? `<b>${esc(p.name)}</b><div class="sub">${esc(p.owner || '')}${p.owner ? extra : extra.replace(/^ · /, '')}`
         : `<b>${esc(p.customer)}</b><div class="sub">${esc(p.name)}${p.owner ? ` · ${esc(p.owner)}` : ''}${extra}`}</div></td>
-      ${s.steps.map((x, i) => `<td>${stageOf(p) === 'Pipeline' ? BLANK : dot(x, i, s.cur)}</td>`).join('')}
+      ${s.steps.map((x, i) => `<td>${isLocked(p, i) ? LOCK : dot(x, i, s.cur)}</td>`).join('')}
       <td class="l now ${fin ? 'fin' : ''}">${p.closed ? 'Closed' : conf(p) != null ? winPill(conf(p)) : fin ? 'Finished' : esc(steps[s.cur].title)}</td></tr>`;
     if (open) h += detail(p, s);
     return h;
@@ -92,7 +93,7 @@ function render() {
         const earliest = Math.min(...ps.map(p => st.get(p.id).cur));
         const cs = ps.map(conf), avgConf = cs.every(c => c != null) ? cs.reduce((t, c) => t + c, 0) / cs.length : null;
         return `<tr class="cust"><td class="l"><b>${esc(cust)}</b><div class="sub">${ps.length} packages</div></td>
-          ${comb.map((x, i) => `<td>${g === 'Pipeline' ? BLANK : dot(x, i, -1)}</td>`).join('')}
+          ${comb.map((x, i) => `<td>${g === 'Pipeline' && i > 0 ? LOCK : dot(x, i, -1)}</td>`).join('')}
           <td class="l now">${avgConf != null ? winPill(avgConf) : earliest === steps.length ? 'Finished' : esc(steps[earliest].title)}</td></tr>` + ps.map(p => pkRow(p, true)).join('');
       }).join('');
     }).join('')}</tbody></table>`;
@@ -122,12 +123,13 @@ function detail(p, s) {
   const subs = p.subs || [];
   const showSubs = s.cur >= steps.findIndex(x => x.key === 'recommend') || subs.length;
   return `<tr class="det"><td colspan="${steps.length + 2}">
-    ${stageOf(p) === 'Pipeline' ? '<div class="pipe-note">Pipeline: possible work. The steps count once it moves to Assessment or Execution in Inside Track; tasks ticked now (the LOE, say) are kept.</div>' : ''}
+    ${stageOf(p) === 'Pipeline' ? '<div class="pipe-note">Pipeline: possible work. Only Kick-off is open; steps 2 to 5 unlock when it moves to Assessment or Execution in Inside Track.</div>' : ''}
     <div class="det-head"><span class="sub">${esc(dates)}${p.notes ? `${dates ? ' · ' : ''}${esc(p.notes)}` : ''}</span>
       <span class="spacer"></span>
       <button class="btn btn-ghost btn-sm" data-act="edit" data-id="${p.id}">Edit</button>
       <button class="btn btn-ghost btn-sm" data-act="close" data-id="${p.id}">${p.closed ? 'Reopen' : 'Close package'}</button></div>
-    <div class="cols">${steps.map((x, i) => `<div class="col ${i === s.cur ? 'cur' : ''} ${s.steps[i].skip ? 'na' : s.steps[i].n === s.steps[i].of ? 'all' : ''}">
+    <div class="cols">${steps.map((x, i) => isLocked(p, i) ? `<div class="col locked"><div class="h"><span>${i + 1}. ${esc(x.title)}</span><span class="cnt">Locked</span></div>
+      <div class="na-note">Opens when the package moves to Assessment or Execution.</div></div>` : `<div class="col ${i === s.cur ? 'cur' : ''} ${s.steps[i].skip ? 'na' : s.steps[i].n === s.steps[i].of ? 'all' : ''}">
       <div class="h"><span>${i + 1}. ${esc(x.title)}</span><span class="cnt">${s.steps[i].skip ? '' : `${s.steps[i].n}/${s.steps[i].of}`}
         <button class="skipb" data-skip="${x.key}" data-id="${p.id}" data-on="${s.steps[i].skip ? 1 : 0}" title="${s.steps[i].skip ? 'Put this step back on the package' : 'Mark this step not needed on this package (shows as ×)'}">${s.steps[i].skip ? 'Needed' : 'Not needed'}</button></span></div>
       ${s.steps[i].skip ? `<div class="na-note">Not needed on this package${(p.skip[x.key] || {}).who ? ` (${esc(p.skip[x.key].who)}, ${dmy(p.skip[x.key].date)})` : ''}.</div>`
