@@ -4,8 +4,9 @@ The same blueprint runs in two places:
     on a PC       server.py (run.bat) registers it over the JSON data file, with no password
                   (it only listens on 127.0.0.1)
     on the site   the live process dashboard registers it like the CRM's tracking/ package;
-                  the data sits in the site's database, and the page has its own password
-                  (INSIDE_TRACK_PASSWORD) on top of the site's team password
+                  the data sits in the site's database, behind the site's team password. Only if
+                  INSIDE_TRACK_PASSWORD is set does it ask for its own password as well (since
+                  21 Dec 2026 it is not set: the team password is enough)
 
     page    /inside-track/
     API     /api/inside-track/...   (under /api/ so the site's sign-in answers 401, not a redirect)
@@ -42,8 +43,9 @@ def _setup(state):
 
 # ------------------------------------------------------------------ Inside Track's own password
 def _open() -> bool:
-    """No password: the PC copy (server.py sets INSIDE_TRACK_OPEN)."""
-    return bool(current_app.config.get("INSIDE_TRACK_OPEN"))
+    """No Inside Track password: the PC copy (server.py sets INSIDE_TRACK_OPEN), or the site with
+    no INSIDE_TRACK_PASSWORD set, where the site's own team sign-in is the only door."""
+    return bool(current_app.config.get("INSIDE_TRACK_OPEN")) or not _password()
 
 
 def _password() -> str:
@@ -75,11 +77,6 @@ def _gate():
         return jsonify({"error": "Inside Track only takes JSON."}), 400
     if _open():
         return None
-    if not _password():
-        msg = "Inside Track is locked until INSIDE_TRACK_PASSWORD is set in Render (Environment)."
-        if request.path.startswith("/api/"):
-            return jsonify({"error": msg}), 503
-        return render_template("inside_track_signin.html", locked=msg, site_nav=_site_nav()), 503
     if ep in ("inside_track.signin", "inside_track.signout"):
         return None
     if hmac.compare_digest(str(session.get("inside_track_ok") or ""), _stamp()):

@@ -69,7 +69,7 @@ DASHBOARDS = [
         "title": "Inside Track 2.0",
         "emoji": "💷",
         "endpoint": "inside_track.index",
-        "blurb": "Insider Pro's finance system: packages, cash and revenue, KPIs and Jira points. Has its own password.",
+        "blurb": "Insider Pro's finance system: packages, cash and revenue, KPIs and Jira points.",
         "group": "finance",
     },
 ]

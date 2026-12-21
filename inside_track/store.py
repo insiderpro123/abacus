@@ -309,11 +309,14 @@ def save_doc(name: str, data: dict) -> None:
 # ------------------------------------------------------------------ the change log
 def who() -> str:
     """Who is making the change: the name given at Inside Track's sign-in on the site,
-    else this PC's user."""
+    else "Team" on the site (no own sign-in, so no name), else this PC's user."""
     try:
-        from flask import has_request_context, session
-        if has_request_context() and session.get("inside_track_who"):
-            return session["inside_track_who"]
+        from flask import current_app, has_request_context, session
+        if has_request_context():
+            if session.get("inside_track_who"):
+                return session["inside_track_who"]
+            if not current_app.config.get("INSIDE_TRACK_OPEN"):
+                return "Team"
     except Exception:  # noqa: BLE001 - outside Flask (scripts)
         pass
     return os.environ.get("INSIDE_TRACK_USER") or os.environ.get("USERNAME") or os.environ.get("USER") or ""
