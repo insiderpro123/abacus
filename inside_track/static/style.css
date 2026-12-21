@@ -251,6 +251,8 @@ tr.detail .dbox{position:sticky;left:0;max-width:min(1100px,calc(100vw - 110px))
 .fact .v.small{font-family:'Inter';font-size:13px;font-weight:500}
 .dactions{display:flex;flex-direction:column;gap:8px}
 .dnote{font-size:12.5px;color:var(--slate);margin-top:8px;max-width:760px}
+.dnote.abl a{color:var(--blue);font-weight:600;text-decoration:none;margin-left:4px}
+.dnote.abl a:hover{text-decoration:underline}
 .paylist{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .paylist span{font-size:12px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-variant-numeric:tabular-nums}
 .paylist span.neg{color:var(--danger)}

@@ -1,0 +1,270 @@
+/* Abacus 3.0: every work package through the same six steps. */
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dmy = iso => iso ? `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}` : '';
+const dmyhm = iso => `${dmy(iso)} ${iso.slice(11, 16)}`;
+const S = {data: null, view: 'current', q: '', open: null, edit: null};
+
+async function api(method, url, body) {
+  const r = await fetch(url, {method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Something went wrong (${r.status})`);
+  return j;
+}
+
+function state(p) {
+  const done = p.progress || {}, skip = p.skip || {};
+  const steps = S.data.steps.map(s => ({n: s.ticks.filter(t => done[`${s.key}.${t[0]}`]).length, of: s.ticks.length, skip: !!skip[s.key]}));
+  let cur = steps.findIndex(s => !s.skip && s.n < s.of);
+  if (cur < 0) cur = steps.length;
+  return {steps, cur};
+}
+function list() {
+  const q = S.q.toLowerCase();
+  return S.data.packages.filter(p => (S.view === 'all' || !p.closed) &&
+    (!q || `${p.customer} ${p.name} ${p.owner || ''}`.toLowerCase().includes(q)))
+    .sort((a, b) => a.customer.localeCompare(b.customer) || a.name.localeCompare(b.name));
+}
+
+function render() {
+  document.querySelectorAll('#view button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
+  if (S.view === 'changes') return renderChanges();
+  const steps = S.data.steps, rows = list();
+  const at = new Array(steps.length + 1).fill(0);
+  const st = new Map(rows.map(p => { const s = state(p); at[s.cur]++; return [p.id, s]; }));
+  $('#steps').hidden = false;
+  $('#steps').innerHTML = steps.map((s, i) => `<div class="step" data-tip="${esc(s.ticks.map(t => esc(t[1])).join('<br>'))}">
+      <span class="n">${i + 1}</span><b>${esc(s.title)}</b><span class="c">${at[i]}</span></div>`).join('') +
+    `<div class="step fin"><span class="n">&#10003;</span><b>Finished</b><span class="c">${at[steps.length]}</span></div>`;
+  if (!rows.length) {
+    $('#list').innerHTML = `<div class="empty">${S.q ? 'No packages match.' : 'No packages yet. <b>+ New package</b> adds one.'}</div>`;
+    return;
+  }
+  const dot = (s, i, cur) => s.skip ? `<span class="pill na ${i === cur ? 'cur' : ''}" title="Not needed on this package">&times;</span>`
+    : `<span class="pill ${s.n === s.of ? 'full' : s.n ? 'part' : ''} ${i === cur ? 'cur' : ''}" title="${s.n} of ${s.of} done">${Math.round(100 * s.n / s.of)}%</span>`;
+  const itLink = p => {
+    const it = p.inside_track_id != null && S.data.it[String(p.inside_track_id)];
+    if (!it) return '';
+    return S.data.it_url ? ` · <a class="itl" href="${S.data.it_url}#pkg=${p.inside_track_id}" title="Open in Inside Track 2.0">Inside Track: ${esc(it.stage || '')}</a>`
+      : ` · <span class="itl" title="Inside Track 2.0 package #${p.inside_track_id}">Inside Track: ${esc(it.stage || '')}</span>`;
+  };
+  $('#list').innerHTML = `<table><thead><tr><th class="l">${rows.length} package${rows.length === 1 ? '' : 's'}</th>
+    ${steps.map((x, i) => `<th>${i + 1}. ${esc(x.title)}</th>`).join('')}<th class="l">Now</th></tr></thead><tbody>
+    ${rows.map(p => {
+      const s = st.get(p.id), open = S.open === p.id, fin = s.cur === steps.length;
+      let h = `<tr class="pk ${open ? 'open' : ''} ${p.closed ? 'closed' : ''}" data-id="${p.id}">
+        <td class="l"><b>${esc(p.customer)}</b><div class="sub">${esc(p.name)}${p.owner ? ` · ${esc(p.owner)}` : ''}${(p.subs || []).length ? ` · ${p.subs.length} savings area${p.subs.length === 1 ? '' : 's'}` : ''}${itLink(p)}</div></td>
+        ${s.steps.map((x, i) => `<td>${dot(x, i, s.cur)}</td>`).join('')}
+        <td class="l now ${fin ? 'fin' : ''}">${p.closed ? 'Closed' : fin ? 'Finished' : esc(steps[s.cur].title)}</td></tr>`;
+      if (open) h += detail(p, s);
+      return h;
+    }).join('')}</tbody></table>`;
+}
+function fileList(p, key) {
+  const fs = (p.files || {})[key] || [];
+  return fs.length ? `<div class="files">${fs.map(f => `<span class="file"><a href="/api/abacus3/packages/${p.id}/files/${encodeURIComponent(f.stored)}" title="Attached ${dmy(f.date)}${f.who ? ` by ${esc(f.who)}` : ''}">${esc(f.name)}</a><button class="x" data-rmfile="${esc(f.stored)}" data-id="${p.id}" title="Take this file off the task">&times;</button></span>`).join('')}</div>` : '';
+}
+function tplButton(tkey) {
+  const ts = (S.data.templates[tkey] || []).filter(t => t.ok);
+  if (!(tkey in S.data.templates)) return '';
+  if (!ts.length) return `<span class="mini off" title="No template on file yet">No template yet</span>`;
+  const link = t => `<a href="/abacus3/template/${tkey}/${t.n}">${esc(t.name.replace(/\.docx$/i, '').replace(/^InsiderPro-/, '').replace(/-/g, ' '))}</a>`;
+  if (ts.length === 1) return `<a class="mini" href="/abacus3/template/${tkey}/${ts[0].n}" title="Download ${esc(ts[0].name)}">Template</a>`;
+  return `<details class="tpl"><summary class="mini">Templates (${ts.length})</summary><div class="tpl-list">${ts.map(link).join('')}</div></details>`;
+}
+function task(p, key, label, tkey, d, extra = '', tip = '') {
+  return `<div class="task ${d ? 'done' : ''}">
+    <label class="tk" ${tip ? `data-tip="${esc(esc(tip))}"` : ''}><input type="checkbox" data-id="${p.id}" ${extra} value="${esc(key)}" ${d ? 'checked' : ''}>
+      <span>${esc(label)}${d ? `<em>${dmy(d.date)}${d.who ? `, ${esc(d.who)}` : ''}</em>` : ''}</span></label>
+    <div class="acts">${tplButton(tkey)}<label class="mini">Attach<input type="file" hidden data-attach="${esc(key)}" data-id="${p.id}"></label></div>
+    ${fileList(p, key)}</div>`;
+}
+function detail(p, s) {
+  const steps = S.data.steps, done = p.progress || {};
+  const dates = [p.start && `Start ${dmy(p.start)}`, p.end && `End ${dmy(p.end)}`].filter(Boolean).join(' · ');
+  const subs = p.subs || [];
+  const showSubs = s.cur >= 3 || subs.length;
+  return `<tr class="det"><td colspan="${steps.length + 2}">
+    <div class="det-head"><span class="sub">${esc(dates)}${p.notes ? `${dates ? ' · ' : ''}${esc(p.notes)}` : ''}</span>
+      <span class="spacer"></span>
+      <button class="btn btn-ghost btn-sm" data-act="edit" data-id="${p.id}">Edit</button>
+      <button class="btn btn-ghost btn-sm" data-act="close" data-id="${p.id}">${p.closed ? 'Reopen' : 'Close package'}</button></div>
+    <div class="cols">${steps.map((x, i) => `<div class="col ${i === s.cur ? 'cur' : ''} ${s.steps[i].skip ? 'na' : s.steps[i].n === s.steps[i].of ? 'all' : ''}">
+      <div class="h"><span>${i + 1}. ${esc(x.title)}</span><span class="cnt">${s.steps[i].skip ? '' : `${s.steps[i].n}/${s.steps[i].of}`}
+        <button class="skipb" data-skip="${x.key}" data-id="${p.id}" data-on="${s.steps[i].skip ? 1 : 0}" title="${s.steps[i].skip ? 'Put this step back on the package' : 'Mark this step not needed on this package (shows as ×)'}">${s.steps[i].skip ? 'Needed' : 'Not needed'}</button></span></div>
+      ${s.steps[i].skip ? `<div class="na-note">Not needed on this package${(p.skip[x.key] || {}).who ? ` (${esc(p.skip[x.key].who)}, ${dmy(p.skip[x.key].date)})` : ''}.</div>`
+        : x.ticks.map(([k, label, was]) => { const key = `${x.key}.${k}`; return task(p, key, label, key, done[key], '', was); }).join('')}</div>`).join('')}</div>
+    ${showSubs ? `<div class="subs"><div class="subs-h"><b>Savings areas</b><span class="sub">Each savings area from the recommendation is its own sub work package, through SG1, SG2 and SG3.</span></div>
+      ${subs.length ? `<table class="subt"><thead><tr><th class="l">Savings area</th>${S.data.sg.map(g => `<th class="l">${g}</th>`).join('')}<th></th></tr></thead><tbody>
+        ${subs.map(sb => `<tr><td class="l"><b>${esc(sb.name)}</b><div class="sub">${S.data.sg.filter(g => (sb.sg || {})[g]).length} of ${S.data.sg.length} done</div></td>
+          ${S.data.sg.map(g => `<td class="l">${task(p, `sub${sb.id}.${g}`, g, g, (sb.sg || {})[g], `data-sid="${sb.id}" data-sg="${g}"`)}</td>`).join('')}
+          <td><button class="x big" data-subdel="${sb.id}" data-id="${p.id}" title="Delete this savings area">&times;</button></td></tr>`).join('')}</tbody></table>` : ''}
+      <div class="subadd"><input data-subname="${p.id}" placeholder="New savings area, e.g. Medical bags" maxlength="80"><button class="btn btn-ghost btn-sm" data-subadd="${p.id}">Add savings area</button></div></div>` : ''}
+  </td></tr>`;
+}
+function renderChanges() {
+  $('#steps').hidden = true;
+  const q = S.q.toLowerCase();
+  const rows = S.data.changes.filter(c => !q || `${c.package} ${c.who} ${c.action} ${c.what}`.toLowerCase().includes(q));
+  $('#list').innerHTML = rows.length ? `<table class="chg"><thead><tr><th class="l">When</th><th class="l">What</th><th class="l">Package</th><th class="l">Detail</th></tr></thead><tbody>
+    ${rows.map(c => `<tr><td class="l">${dmyhm(c.when)}<div class="sub">${esc(c.who)}</div></td><td class="l"><span class="act">${esc(c.action)}</span></td>
+      <td class="l">${esc(c.package)}</td><td class="l">${esc(c.what)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No changes yet.</div>';
+}
+
+function setData(d) { S.data = d; }
+function fromHash() {
+  // links from Inside Track 2.0: #it=<id> opens the linked package, #add-it=<id> starts one from it
+  const m = location.hash.match(/^#(add-)?it=(\d+)$/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname);
+  const p = S.data.packages.find(x => String(x.inside_track_id) === m[2]);
+  if (p && !m[1]) { S.view = 'all'; S.open = p.id; render(); document.querySelector(`tr.pk[data-id="${p.id}"]`)?.scrollIntoView({block: 'center'}); return; }
+  if (S.data.it[m[2]]) { openForm(null); if (!$('#dlg').elements.inside_track_id.querySelector(`option[value="${m[2]}"]`)) $('#dlg').elements.inside_track_id.insertAdjacentHTML('beforeend', `<option value="${m[2]}">${esc(S.data.it[m[2]].customer)} / ${esc(S.data.it[m[2]].name)}</option>`); const s = $('#dlg').elements.inside_track_id; s.value = m[2]; s.dispatchEvent(new Event('change')); }
+}
+async function load() {
+  try { setData(await api('GET', '/api/abacus3/data')); render(); fromHash(); }
+  catch (e) { $('#list').innerHTML = `<div class="empty">Abacus could not load: ${esc(e.message)}</div>`; }
+}
+let tt = null;
+function toast(msg, err = false) {
+  const t = $('#toast'); t.textContent = msg; t.classList.toggle('err', err); t.classList.add('on');
+  clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), err ? 4000 : 2000);
+}
+
+async function upload(t) {
+  const f = t.files[0]; if (!f) return;
+  const fd = new FormData(); fd.append('key', t.dataset.attach); fd.append('file', f);
+  try {
+    const r = await fetch(`/api/abacus3/packages/${t.dataset.id}/files`, {method: 'POST', headers: {'X-Abacus': '1'}, body: fd});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `Upload failed (${r.status})`);
+    setData(j.data); render(); toast('Attached');
+  } catch (err) { toast(err.message, true); }
+}
+async function addSub(pid) {
+  const inp = document.querySelector(`[data-subname="${pid}"]`), name = inp.value.trim();
+  if (!name) { inp.focus(); return; }
+  try { setData((await api('POST', `/api/abacus3/packages/${pid}/subs`, {name})).data); render(); document.querySelector(`[data-subname="${pid}"]`)?.focus(); }
+  catch (err) { toast(err.message, true); }
+}
+
+/* ---------- the package form */
+function openForm(p) {
+  S.edit = p ? p.id : null;
+  const f = $('#dlg');
+  f.reset();
+  $('#dlgTitle').textContent = p ? 'Edit package' : 'New package';
+  $('#dlgErr').textContent = '';
+  $('#dlgDel').hidden = !p;
+  const its = Object.entries(S.data.it).filter(([id, x]) => x.stage !== 'Collected' || (p && String(p.inside_track_id) === id)).sort((a, b) => `${a[1].customer} ${a[1].name}`.localeCompare(`${b[1].customer} ${b[1].name}`));
+  f.elements.inside_track_id.innerHTML = `<option value="">Not linked</option>` +
+    its.map(([id, x]) => `<option value="${id}">${esc(x.customer)} / ${esc(x.name)} (${esc(x.stage || '')})</option>`).join('');
+  $('#itRow').hidden = !its.length;
+  if (p) for (const k of ['customer', 'name', 'owner', 'start', 'end', 'notes']) f.elements[k].value = p[k] || '';
+  if (p) f.elements.inside_track_id.value = p.inside_track_id != null ? String(p.inside_track_id) : '';
+  f.hidden = false; $('#scrim').hidden = false;
+  f.elements.customer.focus();
+}
+function closeForm() { $('#dlg').hidden = true; $('#scrim').hidden = true; S.edit = null; }
+
+function wire() {
+  $('#view').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    S.view = b.dataset.v; render();
+  });
+  $('#q').addEventListener('input', e => { S.q = e.target.value; render(); });
+  $('#addBtn').addEventListener('click', () => openForm(null));
+  $('#list').addEventListener('click', async e => {
+    const act = e.target.closest('[data-act]');
+    if (act) {
+      const p = S.data.packages.find(x => x.id === Number(act.dataset.id));
+      if (act.dataset.act === 'edit') openForm(p);
+      if (act.dataset.act === 'close') {
+        try { setData((await api('PUT', `/api/abacus3/packages/${p.id}`, {closed: !p.closed})).data); render(); toast(p.closed ? 'Reopened' : 'Closed'); }
+        catch (err) { toast(err.message, true); }
+      }
+      return;
+    }
+    const rm = e.target.closest('[data-rmfile]');
+    if (rm) {
+      if (!confirm('Take this file off the task? (A copy stays in Abacus\'s data\\files folder.)')) return;
+      try { setData((await api('DELETE', `/api/abacus3/packages/${rm.dataset.id}/files/${encodeURIComponent(rm.dataset.rmfile)}`)).data); render(); }
+      catch (err) { toast(err.message, true); }
+      return;
+    }
+    const sd = e.target.closest('[data-subdel]');
+    if (sd) {
+      const p = S.data.packages.find(x => x.id === Number(sd.dataset.id)), sb = (p.subs || []).find(x => x.id === Number(sd.dataset.subdel));
+      if (!sb || !confirm(`Delete the savings area "${sb.name}" and its SG ticks?`)) return;
+      try { setData((await api('DELETE', `/api/abacus3/packages/${p.id}/subs/${sb.id}`)).data); render(); }
+      catch (err) { toast(err.message, true); }
+      return;
+    }
+    const sk = e.target.closest('[data-skip]');
+    if (sk) {
+      try { setData((await api('PUT', '/api/abacus3/skip', {id: Number(sk.dataset.id), step: sk.dataset.skip, skip: sk.dataset.on !== '1'})).data); render(); }
+      catch (err) { toast(err.message, true); }
+      return;
+    }
+    if (e.target.closest('a.itl')) return;
+    const sa = e.target.closest('[data-subadd]');
+    if (sa) { addSub(sa.dataset.subadd); return; }
+    if (e.target.closest('tr.det')) return;
+    const row = e.target.closest('tr.pk');
+    if (row) { const id = Number(row.dataset.id); S.open = S.open === id ? null : id; render(); }
+  });
+  $('#list').addEventListener('change', async e => {
+    const t = e.target;
+    if (t.dataset.attach) { upload(t); return; }
+    if (!t.matches('input[type=checkbox]')) return;
+    t.disabled = true;
+    const id = Number(t.dataset.id);
+    try {
+      const j = t.dataset.sg
+        ? await api('PUT', '/api/abacus3/sg', {id, sid: Number(t.dataset.sid), key: t.dataset.sg, done: t.checked})
+        : await api('PUT', '/api/abacus3/progress', {id, key: t.value, done: t.checked});
+      setData(j.data); render();
+    } catch (err) { t.checked = !t.checked; t.disabled = false; toast(err.message, true); }
+  });
+  $('#list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.subname) addSub(e.target.dataset.subname); });
+  $('#dlg').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, body = {};
+    for (const k of ['customer', 'name', 'owner', 'start', 'end', 'notes', 'inside_track_id']) body[k] = f.elements[k].value;
+    try {
+      const j = S.edit ? await api('PUT', `/api/abacus3/packages/${S.edit}`, body) : await api('POST', '/api/abacus3/packages', body);
+      setData(j.data); S.open = j.id; closeForm(); render(); toast('Saved');
+    } catch (err) { $('#dlgErr').textContent = err.message; }
+  });
+  $('#dlg').elements.inside_track_id.addEventListener('change', e => {
+    // picking an Inside Track package on a new package fills in what Abacus can take from it
+    const it = S.data.it[e.target.value], f = $('#dlg');
+    if (!it || S.edit) return;
+    for (const k of ['customer', 'name', 'owner', 'start', 'end']) if (it[k]) f.elements[k].value = it[k];
+  });
+  $('#dlgCancel').addEventListener('click', closeForm);
+  $('#scrim').addEventListener('click', closeForm);
+  $('#dlgDel').addEventListener('click', async () => {
+    const p = S.data.packages.find(x => x.id === S.edit);
+    if (!p || !confirm(`Delete "${p.customer} / ${p.name}" and its ticks?\n\nClose package keeps it on file instead.`)) return;
+    try { setData((await api('DELETE', `/api/abacus3/packages/${p.id}`)).data); S.open = null; closeForm(); render(); toast('Deleted'); }
+    catch (err) { $('#dlgErr').textContent = err.message; }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#dlg').hidden) closeForm(); });
+  const tip = $('#tip');
+  document.addEventListener('mouseover', e => {
+    const t = e.target.closest && e.target.closest('[data-tip]');
+    if (!t) { tip.classList.remove('on'); return; }
+    tip.innerHTML = t.dataset.tip; tip.classList.add('on');
+  });
+  document.addEventListener('mousemove', e => {
+    if (!tip.classList.contains('on')) return;
+    const w = tip.offsetWidth;
+    tip.style.left = `${Math.min(e.clientX + 14, innerWidth - w - 10)}px`;
+    tip.style.top = `${e.clientY + 16}px`;
+  });
+}
+wire();
+load();

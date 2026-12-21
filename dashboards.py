@@ -49,6 +49,14 @@ DASHBOARDS = [
         "group": "process",
     },
     {
+        "key": "abacus3",
+        "title": "Abacus 3.0",
+        "emoji": "✅",
+        "endpoint": "abacus3.index",
+        "blurb": "Every work package through the same six steps, with templates and filled-in forms.",
+        "group": "process",
+    },
+    {
         "key": "retro",
         "title": "Sprint Retro",
         "emoji": "📊",

@@ -447,6 +447,7 @@ function detail(p) {
       </div>
       ${pays.length ? `<div class="paylist">${pays.map(([m, v]) => `<span class="${v < 0 ? 'neg' : ''}">${monLabel(m)} · ${money(v)}</span>`).join('')}</div>` : ''}
       ${notes.length ? `<div class="dnote">${notes.join(' ')}</div>` : ''}
+      ${abacusLine(p)}
       <div class="dnote muted">#${p.id} · updated ${p.updated ? dmy(p.updated) : '-'}${p.updated_by ? ` by ${esc(p.updated_by)}` : ''}</div>
     </div>
     <div class="dactions">
@@ -454,6 +455,32 @@ function detail(p) {
       <button class="btn btn-ghost btn-sm" data-act="dup" data-id="${p.id}">Duplicate</button>
       <button class="btn btn-ghost btn-sm" data-act="null" data-id="${p.id}">${p.nullified ? 'Restore' : 'Nullify'}</button>
     </div></div>`;
+}
+
+/* ---------- Abacus 3.0: where each package is in the six steps (on the site, where both run) */
+function abacusLine(p) {
+  if (!S.abacus) return '';
+  const a = S.abacus[String(p.id)];
+  if (!a) return `<div class="dnote abl">Abacus 3.0: not tracked yet. <a href="/abacus3/#add-it=${p.id}">Add to Abacus</a></div>`;
+  return `<div class="dnote abl">Abacus 3.0: <b>${a.closed ? 'Closed' : esc(a.title)}</b>, ${a.n} of ${a.of} tasks done. <a href="/abacus3/#it=${p.id}">Open in Abacus</a></div>`;
+}
+async function loadAbacus() {
+  try {
+    const r = await fetch('/api/abacus3/by-inside-track', {credentials: 'same-origin'});
+    if (!r.ok) return;
+    S.abacus = await r.json();
+    if (S.view === 'packages' && S.open != null) refreshPackages();
+  } catch (e) { /* no Abacus beside Inside Track (a PC): the line stays off */ }
+}
+function openFromHash() {
+  // a link from Abacus 3.0: #pkg=<id> opens that package
+  const m = location.hash.match(/^#pkg=(\d+)$/);
+  if (!m || !S.pk[m[1]]) return;
+  history.replaceState(null, '', location.pathname);
+  const p = S.pk[m[1]];
+  S.view = 'packages'; S.f.q = `${p.customer} ${p.name}`; S.open = p.id;
+  render();
+  document.querySelector(`[data-id="${p.id}"]`)?.scrollIntoView({block: 'center'});
 }
 
 /* ---------- charts (plain SVG, no library) */
@@ -2287,6 +2314,8 @@ async function boot() {
   try {
     setData(await api('GET', '/api/data'));
     render();
+    openFromHash();
+    loadAbacus();
   } catch (e) {
     $('#main').innerHTML = `<div class="loading">Could not load Inside Track: ${esc(e.message)}</div>`;
   }

@@ -8,6 +8,8 @@ abacus.db
 crm.db
 # Inside Track's local copy (inside_track/store.py, with no DATABASE_URL)
 inside_track.db
+# Abacus 3.0's local copy (abacus3/store.py, with no DATABASE_URL)
+abacus3.db
 
 # Client data — NEVER commit to GitHub. These stay on your machine and are only
 # used locally to seed the database (see README "Seed the database").
