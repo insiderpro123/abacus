@@ -202,8 +202,9 @@ LOCK_MSG = "Locked while the package is in Pipeline: only Kick-off is open until
 
 
 def locked(p, step_key: str, its: dict | None = None) -> bool:
-    """In Pipeline (possible work) only Kick-off is open; every later step is locked."""
-    if step_key == STEPS[0]["key"] or p.get("inside_track_id") is None:
+    """In Pipeline (possible work) only Kick-off is open; every later step is locked, except
+    Discover when it was opened on the package (work found during discovery, e.g. PPG HIJ's WAN)."""
+    if step_key == STEPS[0]["key"] or p.get("inside_track_id") is None or step_key in (p.get("opened") or {}):
         return False
     it = (its if its is not None else it_packages()).get(str(p["inside_track_id"]))
     return bool(it and it.get("stage") == "Pipeline")
@@ -449,6 +450,37 @@ def api_progress():
     ok, data = store.mutate(go)
     if ok == "locked":
         return jsonify({"error": LOCK_MSG}), 400
+    if not ok:
+        return jsonify({"error": "That package no longer exists."}), 404
+    return jsonify({"id": pid, "data": payload(data)})
+
+
+OPENABLE = ("discover",)       # steps that can be opened while a package is in Pipeline
+
+
+@bp.put(f"{API}/open")
+def api_open():
+    """Open Discover on a Pipeline package, or lock it again: {id, step: "discover", open}."""
+    body = request.get_json(force=True) or {}
+    step = next((s for s in STEPS if s["key"] == body.get("step") and s["key"] in OPENABLE), None)
+    pid, on = _pid(body.get("id")), bool(body.get("open"))
+    if step is None or pid is None:
+        return jsonify({"error": "Only Discover can be opened in Pipeline."}), 400
+
+    def go(data):
+        p = _find(data, pid)
+        if p is None:
+            return False
+        op = p.setdefault("opened", {})
+        if on and step["key"] not in op:
+            op[step["key"]] = {"date": store.today(), "who": store.who()}
+            store.log(data, "Opened in Pipeline", p, f"{step['title']}: found at this step")
+        elif not on and step["key"] in op:
+            op.pop(step["key"])
+            store.log(data, "Locked again", p, step["title"])
+        return True
+
+    ok, data = store.mutate(go)
     if not ok:
         return jsonify({"error": "That package no longer exists."}), 404
     return jsonify({"id": pid, "data": payload(data)})

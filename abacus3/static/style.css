@@ -165,3 +165,5 @@ td.now .pill.conf{min-width:92px;max-width:none;width:auto;padding:0 10px}
 .col.locked .h span:first-child{text-decoration:line-through;color:var(--slate-light)}
 .col.kdone{background:#F1FAF7}
 .col.kdone .cnt{color:var(--teal-600)}
+.skipb.found{background:#E3F6F3;border-color:#BFE8E2;color:var(--teal-600)}
+.found-tag{color:var(--teal-600);font-weight:600}

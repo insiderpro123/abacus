@@ -11,7 +11,8 @@ const STAGES = [['Pipeline', '#86B2EA'], ['Assessment', '#4C8FE0'], ['Execution'
 const NOLINK = 'Not in Inside Track';
 const WON = ['Assessment', 'Execution', 'Collecting', 'Collected'];
 const LOCK = '<span class="pill locked" title="Locked in Pipeline: opens when the package moves to Assessment or Execution">&times;</span>';
-const isLocked = (p, i) => i > 0 && stageOf(p) === 'Pipeline';
+const isLocked = (p, i) => i > 0 && stageOf(p) === 'Pipeline' && !(p.opened || {})[S.data.steps[i].key];
+const OPENABLE = ['discover'];   // Pipeline work found during discovery can open Discover
 const stageOf = p => { const it = p.inside_track_id != null && S.data.it[String(p.inside_track_id)]; return (it && it.stage) || NOLINK; };
 
 async function api(method, url, body) {
@@ -65,7 +66,7 @@ function render() {
   };
   const pkRow = (p, under) => {
     const s = st.get(p.id), open = S.open === p.id, fin = s.cur === steps.length;
-    const extra = `${(p.subs || []).length ? ` · ${p.subs.length} savings area${p.subs.length === 1 ? '' : 's'}` : ''}${itLink(p)}`;
+    const extra = `${stageOf(p) === 'Pipeline' && (p.opened || {}).discover ? ' · <span class="found-tag">Found in Discover</span>' : ''}${(p.subs || []).length ? ` · ${p.subs.length} savings area${p.subs.length === 1 ? '' : 's'}` : ''}${itLink(p)}`;
     let h = `<tr class="pk ${under ? 'under' : ''} ${open ? 'open' : ''} ${p.closed ? 'closed' : ''}" data-id="${p.id}">
       <td class="l">${under ? `<b>${esc(p.name)}</b><div class="sub">${esc(p.owner || '')}${p.owner ? extra : extra.replace(/^ · /, '')}`
         : `<b>${esc(p.customer)}</b><div class="sub">${esc(p.name)}${p.owner ? ` · ${esc(p.owner)}` : ''}${extra}`}</div></td>
@@ -96,7 +97,7 @@ function render() {
         const earliest = Math.min(...ps.map(p => st.get(p.id).cur));
         const cs = ps.map(conf), avgConf = cs.every(c => c != null) ? cs.reduce((t, c) => t + c, 0) / cs.length : null;
         return `<tr class="cust"><td class="l"><b>${esc(cust)}</b><div class="sub">${ps.length} packages</div></td>
-          ${comb.map((x, i) => `<td>${g === 'Pipeline' && i > 0 ? LOCK : dot(x, i, -1)}</td>`).join('')}
+          ${comb.map((x, i) => `<td>${g === 'Pipeline' && ps.every(p => isLocked(p, i)) ? LOCK : dot(x, i, -1)}</td>`).join('')}
           <td class="l now">${avgConf != null ? winPill(avgConf) : earliest === steps.length ? 'Finished' : esc(steps[earliest].title)}</td></tr>` + ps.map(p => pkRow(p, true)).join('');
       }).join('');
     }).join('')}</tbody></table>`;
@@ -126,16 +127,17 @@ function detail(p, s) {
   const subs = p.subs || [];
   const showSubs = s.cur >= steps.findIndex(x => x.key === 'recommend') || subs.length;
   return `<tr class="det"><td colspan="${steps.length + 2}">
-    ${stageOf(p) === 'Pipeline' ? '<div class="pipe-note">Pipeline: possible work. Only Kick-off is open; steps 2 to 5 unlock when it moves to Assessment or Execution in Inside Track.</div>' : ''}
+    ${stageOf(p) === 'Pipeline' ? '<div class="pipe-note">Pipeline: possible work. Only Kick-off is open; steps 2 to 5 unlock when it moves to Assessment or Execution in Inside Track. If the work was found during discovery, click <b>Found here</b> on Discover to open it now.</div>' : ''}
     <div class="det-head"><span class="sub">${esc(dates)}${p.notes ? `${dates ? ' · ' : ''}${esc(p.notes)}` : ''}</span>
       <span class="spacer"></span>
       <button class="btn btn-ghost btn-sm" data-act="edit" data-id="${p.id}">Edit</button>
       <button class="btn btn-ghost btn-sm" data-act="close" data-id="${p.id}">${p.closed ? 'Reopen' : 'Close package'}</button></div>
-    <div class="cols">${steps.map((x, i) => isLocked(p, i) ? `<div class="col locked"><div class="h"><span>${i + 1}. ${esc(x.title)}</span><span class="cnt">Locked</span></div>
+    <div class="cols">${steps.map((x, i) => isLocked(p, i) ? `<div class="col locked"><div class="h"><span>${i + 1}. ${esc(x.title)}</span><span class="cnt">Locked${OPENABLE.includes(x.key) ? ` <button class="skipb" data-open="${x.key}" data-id="${p.id}" data-on="0" title="This work was found at ${esc(x.title)}: open the step while it is still Pipeline">Found here</button>` : ''}</span></div>
       <div class="na-note">Opens when the package moves to Assessment or Execution.</div></div>` : s.steps[i].auto ? `<div class="col all kdone"><div class="h"><span>${i + 1}. ${esc(x.title)}</span><span class="cnt">Done</span></div>
       <div class="na-note">Done: the package is in ${esc(stageOf(p))}. These tasks are no longer required; files on them stay here.</div>
       ${x.ticks.map(([k, label, was]) => { const key = `${x.key}.${k}`; return (p.files || {})[key] ? `<div class="task"><span class="tk"><span>${esc(label)}</span></span>${fileList(p, key)}</div>` : ''; }).join('')}</div>` : `<div class="col ${i === s.cur ? 'cur' : ''} ${s.steps[i].skip ? 'na' : s.steps[i].n === s.steps[i].of ? 'all' : ''}">
       <div class="h"><span>${i + 1}. ${esc(x.title)}</span><span class="cnt">${s.steps[i].skip ? '' : `${s.steps[i].n}/${s.steps[i].of}`}
+        ${stageOf(p) === 'Pipeline' && (p.opened || {})[x.key] ? `<button class="skipb found" data-open="${x.key}" data-id="${p.id}" data-on="1" title="Opened in Pipeline (${esc(p.opened[x.key].who || '')}, ${dmy(p.opened[x.key].date)}). Click to lock it again">Found here</button>` : ''}
         <button class="skipb" data-skip="${x.key}" data-id="${p.id}" data-on="${s.steps[i].skip ? 1 : 0}" title="${s.steps[i].skip ? 'Put this step back on the package' : 'Mark this step not needed on this package (shows as ×)'}">${s.steps[i].skip ? 'Needed' : 'Not needed'}</button></span></div>
       ${s.steps[i].skip ? `<div class="na-note">Not needed on this package${(p.skip[x.key] || {}).who ? ` (${esc(p.skip[x.key].who)}, ${dmy(p.skip[x.key].date)})` : ''}.</div>`
         : x.ticks.map(([k, label, was]) => { const key = `${x.key}.${k}`; return task(p, key, label, key, done[key], '', was); }).join('')}</div>`).join('')}</div>
@@ -242,6 +244,12 @@ function wire() {
       const p = S.data.packages.find(x => x.id === Number(sd.dataset.id)), sb = (p.subs || []).find(x => x.id === Number(sd.dataset.subdel));
       if (!sb || !confirm(`Delete the savings area "${sb.name}" and its SG ticks?`)) return;
       try { setData((await api('DELETE', `/api/abacus3/packages/${p.id}/subs/${sb.id}`)).data); render(); }
+      catch (err) { toast(err.message, true); }
+      return;
+    }
+    const op = e.target.closest('[data-open]');
+    if (op) {
+      try { setData((await api('PUT', '/api/abacus3/open', {id: Number(op.dataset.id), step: op.dataset.open, open: op.dataset.on !== '1'})).data); render(); }
       catch (err) { toast(err.message, true); }
       return;
     }
