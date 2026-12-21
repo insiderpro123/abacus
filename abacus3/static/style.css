@@ -125,7 +125,7 @@ table.chg td{vertical-align:top}
   .search input{width:150px}}
 
 /* step cells: percentage pills, like the old Abacus */
-.pill{display:inline-flex;align-items:center;justify-content:center;min-width:92px;height:38px;border-radius:9px;background:#EEF2F7;
+.pill{display:inline-flex;align-items:center;justify-content:center;width:100%;max-width:110px;min-width:52px;height:38px;border-radius:9px;background:#EEF2F7;
   color:#5B6B82;font-family:'Sora';font-weight:700;font-size:13.5px}
 .pill.part{background:#DDF1EC;color:#2F6F62}
 .pill.full{background:#AFD9C6;color:#0F2B22}
@@ -138,3 +138,13 @@ a.itl:hover{text-decoration:underline}
 .col.na{background:#F3F5F8}
 .na-note{font-size:13px;color:var(--slate-light);padding:8px 0}
 .dlg select{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;font-size:14px;background:#fff}
+
+/* Inside Track stage groups */
+tr.grp td{cursor:pointer;padding:16px 10px 10px;border-bottom:1px solid var(--line);background:#fff}
+tr.grp b{font-family:'Sora';font-size:17px;color:var(--ink)}
+tr.grp:first-child b{color:var(--blue)}
+tr.grp .caret{display:inline-block;width:14px;color:var(--slate-light);font-size:11px}
+tr.grp .sq{display:inline-block;width:12px;height:12px;border-radius:3px;margin:0 10px 0 4px;vertical-align:1px}
+tr.grp .gc{display:inline-block;margin-left:10px;background:#EEF3F9;color:var(--slate);font-size:12.5px;font-weight:600;border-radius:999px;padding:1px 9px}
+tr.none td{color:var(--slate-light);font-size:13px;padding:8px 10px 12px 34px}
+tr.pk td.l:first-child{min-width:230px}

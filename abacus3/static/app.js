@@ -5,7 +5,11 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dmy = iso => iso ? `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}` : '';
 const dmyhm = iso => `${dmy(iso)} ${iso.slice(11, 16)}`;
-const S = {data: null, view: 'current', q: '', open: null, edit: null};
+const S = {data: null, view: 'current', q: '', open: null, edit: null, shut: new Set(['Collected'])};
+// packages grouped by their Inside Track 2.0 stage, as on Inside Track's Packages tab
+const STAGES = [['Pipeline', '#86B2EA'], ['Assessment', '#4C8FE0'], ['Execution', '#1663C7'], ['Collecting', '#12488C'], ['Collected', '#0B2A4A']];
+const NOLINK = 'Not in Inside Track';
+const stageOf = p => { const it = p.inside_track_id != null && S.data.it[String(p.inside_track_id)]; return (it && it.stage) || NOLINK; };
 
 async function api(method, url, body) {
   const r = await fetch(url, {method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
@@ -47,12 +51,20 @@ function render() {
   const itLink = p => {
     const it = p.inside_track_id != null && S.data.it[String(p.inside_track_id)];
     if (!it) return '';
-    return S.data.it_url ? ` · <a class="itl" href="${S.data.it_url}#pkg=${p.inside_track_id}" title="Open in Inside Track 2.0">Inside Track: ${esc(it.stage || '')}</a>`
-      : ` · <span class="itl" title="Inside Track 2.0 package #${p.inside_track_id}">Inside Track: ${esc(it.stage || '')}</span>`;
+    return S.data.it_url ? ` · <a class="itl" href="${S.data.it_url}#pkg=${p.inside_track_id}" title="Open in Inside Track 2.0">Inside Track</a>`
+      : ` · <span class="itl" title="Inside Track 2.0 package #${p.inside_track_id}">Inside Track</span>`;
   };
+  const groups = [...STAGES];
+  if (rows.some(p => stageOf(p) === NOLINK)) groups.push([NOLINK, '#B8C4D3']);
   $('#list').innerHTML = `<table><thead><tr><th class="l">${rows.length} package${rows.length === 1 ? '' : 's'}</th>
     ${steps.map((x, i) => `<th>${i + 1}. ${esc(x.title)}</th>`).join('')}<th class="l">Now</th></tr></thead><tbody>
-    ${rows.map(p => {
+    ${groups.map(([g, col]) => {
+      const gs = rows.filter(p => stageOf(p) === g), shut = S.shut.has(g) && !S.q;
+      let h = `<tr class="grp ${shut ? 'shut' : ''}" data-g="${esc(g)}"><td class="l" colspan="${steps.length + 2}">
+        <span class="caret">${shut ? '&#9656;' : '&#9662;'}</span><span class="sq" style="background:${col}"></span><b>${esc(g)}</b><span class="gc">${gs.length}</span></td></tr>`;
+      if (shut) return h;
+      if (!gs.length) return h + `<tr class="none"><td class="l" colspan="${steps.length + 2}">None</td></tr>`;
+      return h + gs.map(p => {
       const s = st.get(p.id), open = S.open === p.id, fin = s.cur === steps.length;
       let h = `<tr class="pk ${open ? 'open' : ''} ${p.closed ? 'closed' : ''}" data-id="${p.id}">
         <td class="l"><b>${esc(p.customer)}</b><div class="sub">${esc(p.name)}${p.owner ? ` · ${esc(p.owner)}` : ''}${(p.subs || []).length ? ` · ${p.subs.length} savings area${p.subs.length === 1 ? '' : 's'}` : ''}${itLink(p)}</div></td>
@@ -60,6 +72,7 @@ function render() {
         <td class="l now ${fin ? 'fin' : ''}">${p.closed ? 'Closed' : fin ? 'Finished' : esc(steps[s.cur].title)}</td></tr>`;
       if (open) h += detail(p, s);
       return h;
+      }).join('');
     }).join('')}</tbody></table>`;
 }
 function fileList(p, key) {
@@ -120,7 +133,7 @@ function fromHash() {
   if (!m) return;
   history.replaceState(null, '', location.pathname);
   const p = S.data.packages.find(x => String(x.inside_track_id) === m[2]);
-  if (p && !m[1]) { S.view = 'all'; S.open = p.id; render(); document.querySelector(`tr.pk[data-id="${p.id}"]`)?.scrollIntoView({block: 'center'}); return; }
+  if (p && !m[1]) { S.view = 'all'; S.open = p.id; S.shut.delete(stageOf(p)); render(); document.querySelector(`tr.pk[data-id="${p.id}"]`)?.scrollIntoView({block: 'center'}); return; }
   if (S.data.it[m[2]]) { openForm(null); if (!$('#dlg').elements.inside_track_id.querySelector(`option[value="${m[2]}"]`)) $('#dlg').elements.inside_track_id.insertAdjacentHTML('beforeend', `<option value="${m[2]}">${esc(S.data.it[m[2]].customer)} / ${esc(S.data.it[m[2]].name)}</option>`); const s = $('#dlg').elements.inside_track_id; s.value = m[2]; s.dispatchEvent(new Event('change')); }
 }
 async function load() {
@@ -211,6 +224,8 @@ function wire() {
     if (e.target.closest('a.itl')) return;
     const sa = e.target.closest('[data-subadd]');
     if (sa) { addSub(sa.dataset.subadd); return; }
+    const gr = e.target.closest('tr.grp');
+    if (gr) { const g = gr.dataset.g; S.shut.has(g) ? S.shut.delete(g) : S.shut.add(g); render(); return; }
     if (e.target.closest('tr.det')) return;
     const row = e.target.closest('tr.pk');
     if (row) { const id = Number(row.dataset.id); S.open = S.open === id ? null : id; render(); }
