@@ -121,7 +121,7 @@ def it_packages() -> dict:
             return {}
     except Exception:  # noqa: BLE001 - Inside Track unreadable: Abacus works on without it
         return {}
-    return {str(p["id"]): {k: p.get(k) for k in ("customer", "name", "owner", "stage", "start", "end")}
+    return {str(p["id"]): {k: p.get(k) for k in ("customer", "name", "owner", "stage", "start", "end", "confidence")}
             for p in data.get("packages", []) if isinstance(p, dict) and not p.get("nullified")}
 
 

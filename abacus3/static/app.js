@@ -46,6 +46,9 @@ function render() {
     $('#list').innerHTML = `<div class="empty">${S.q ? 'No packages match.' : 'No packages yet. <b>+ New package</b> adds one.'}</div>`;
     return;
   }
+  // Pipeline packages are still being won: their Win cell shows Inside Track's confidence instead
+  const conf = p => { const it = stageOf(p) === 'Pipeline' && S.data.it[String(p.inside_track_id)]; return it && it.confidence != null ? Number(it.confidence) : null; };
+  const winPill = c => `<span class="pill conf ${c >= 100 ? 'full' : c > 0 ? 'part' : ''}" title="Inside Track confidence of winning it">${Math.round(c)}%</span>`;
   const dot = (s, i, cur) => s.skip ? `<span class="pill na ${i === cur ? 'cur' : ''}" title="Not needed on this package">&times;</span>`
     : `<span class="pill ${s.n === s.of ? 'full' : s.n ? 'part' : ''} ${i === cur ? 'cur' : ''}" title="${s.n} of ${s.of} done">${Math.round(100 * s.n / s.of)}%</span>`;
   const itLink = p => {
@@ -68,7 +71,7 @@ function render() {
       const s = st.get(p.id), open = S.open === p.id, fin = s.cur === steps.length;
       let h = `<tr class="pk ${open ? 'open' : ''} ${p.closed ? 'closed' : ''}" data-id="${p.id}">
         <td class="l"><b>${esc(p.customer)}</b><div class="sub">${esc(p.name)}${p.owner ? ` · ${esc(p.owner)}` : ''}${(p.subs || []).length ? ` · ${p.subs.length} savings area${p.subs.length === 1 ? '' : 's'}` : ''}${itLink(p)}</div></td>
-        ${s.steps.map((x, i) => `<td>${dot(x, i, s.cur)}</td>`).join('')}
+        ${s.steps.map((x, i) => `<td>${i === 0 && conf(p) != null && !x.skip && x.n < x.of ? winPill(conf(p)) : dot(x, i, s.cur)}</td>`).join('')}
         <td class="l now ${fin ? 'fin' : ''}">${p.closed ? 'Closed' : fin ? 'Finished' : esc(steps[s.cur].title)}</td></tr>`;
       if (open) h += detail(p, s);
       return h;
