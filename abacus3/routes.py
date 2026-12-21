@@ -219,11 +219,12 @@ def state(p, its: dict | None = None) -> dict:
     prog, skip = p.get("progress") or {}, p.get("skip") or {}
     it = (its or {}).get(str(p.get("inside_track_id")))
     won = bool(it and it.get("stage") in WON)
+    collected = bool(it and it.get("stage") == "Collected")     # all paid: every step done
     cur, n, of = len(STEPS), 0, 0
     for i, s in enumerate(STEPS):
         if s["key"] in skip:            # not needed on this package: counts as done
             continue
-        done = len(s["ticks"]) if won and i == 0 else sum(f"{s['key']}.{t[0]}" in prog for t in s["ticks"])
+        done = len(s["ticks"]) if collected or (won and i == 0) else sum(f"{s['key']}.{t[0]}" in prog for t in s["ticks"])
         n, of = n + done, of + len(s["ticks"])
         if done < len(s["ticks"]) and cur == len(STEPS):
             cur = i

@@ -25,7 +25,8 @@ async function api(method, url, body) {
 function state(p) {
   const done = p.progress || {}, skip = p.skip || {};
   const won = WON.includes(stageOf(p));   // Assessment on: Kick-off is done and no longer required
-  const steps = S.data.steps.map((s, i) => won && i === 0 ? {n: s.ticks.length, of: s.ticks.length, skip: false, auto: true}
+  const collected = stageOf(p) === 'Collected';   // all paid: every step counts as done (Finished)
+  const steps = S.data.steps.map((s, i) => collected || (won && i === 0) ? {n: s.ticks.length, of: s.ticks.length, skip: false, auto: true}
     : {n: s.ticks.filter(t => done[`${s.key}.${t[0]}`]).length, of: s.ticks.length, skip: !!skip[s.key]});
   let cur = steps.findIndex(s => !s.skip && s.n < s.of);
   if (cur < 0) cur = steps.length;
