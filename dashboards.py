@@ -40,18 +40,12 @@ DASHBOARDS = [
         "blurb": "Every outbound lead on one board by stage. Bring a list in from ARGUS with a CSV.",
         "group": "marketing",
     },
-    {
-        "key": "abacus",
-        "title": "Abacus",
-        "emoji": "🧮",
-        "endpoint": "index",
-        "blurb": "Work-package progress across the 12-step delivery framework, with Jira points and sync.",
-        "group": "process",
-    },
+    # The old Abacus (12-step framework, endpoint "index") was taken off on 21 Dec 2026:
+    # Abacus 3.0 replaces it. Its page /abacus now opens Abacus 3.0; its data stays in the database.
     {
         "key": "abacus3",
-        "title": "Abacus 3.0",
-        "emoji": "✅",
+        "title": "Abacus",
+        "emoji": "🧮",
         "endpoint": "abacus3.index",
         "blurb": "Every work package through the same six steps, with templates and filled-in forms.",
         "group": "process",

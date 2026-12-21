@@ -551,7 +551,9 @@ def home():
 
 @app.route("/abacus")
 def index():
-    return render_template("index.html", jamie_url=JAMIE_URL)
+    # The old 12-step Abacus was taken off the site on 21 Dec 2026; Abacus 3.0 replaces it.
+    # Its tables and APIs are left in place (nothing deleted), and templates/index.html is kept.
+    return redirect(url_for("abacus3.index"))
 
 
 # --------------------------------------------------------------------------- #
