@@ -57,6 +57,17 @@ function render() {
     return S.data.it_url ? ` · <a class="itl" href="${S.data.it_url}#pkg=${p.inside_track_id}" title="Open in Inside Track 2.0">Inside Track</a>`
       : ` · <span class="itl" title="Inside Track 2.0 package #${p.inside_track_id}">Inside Track</span>`;
   };
+  const pkRow = (p, under) => {
+    const s = st.get(p.id), open = S.open === p.id, fin = s.cur === steps.length;
+    const extra = `${(p.subs || []).length ? ` · ${p.subs.length} savings area${p.subs.length === 1 ? '' : 's'}` : ''}${itLink(p)}`;
+    let h = `<tr class="pk ${under ? 'under' : ''} ${open ? 'open' : ''} ${p.closed ? 'closed' : ''}" data-id="${p.id}">
+      <td class="l">${under ? `<b>${esc(p.name)}</b><div class="sub">${esc(p.owner || '')}${p.owner ? extra : extra.replace(/^ · /, '')}`
+        : `<b>${esc(p.customer)}</b><div class="sub">${esc(p.name)}${p.owner ? ` · ${esc(p.owner)}` : ''}${extra}`}</div></td>
+      ${s.steps.map((x, i) => `<td>${i === 0 && conf(p) != null && !x.skip && x.n < x.of ? winPill(conf(p)) : dot(x, i, s.cur)}</td>`).join('')}
+      <td class="l now ${fin ? 'fin' : ''}">${p.closed ? 'Closed' : fin ? 'Finished' : esc(steps[s.cur].title)}</td></tr>`;
+    if (open) h += detail(p, s);
+    return h;
+  };
   const groups = [...STAGES];
   if (rows.some(p => stageOf(p) === NOLINK)) groups.push([NOLINK, '#B8C4D3']);
   $('#list').innerHTML = `<table><thead><tr><th class="l">${rows.length} package${rows.length === 1 ? '' : 's'}</th>
@@ -67,14 +78,23 @@ function render() {
         <span class="caret">${shut ? '&#9656;' : '&#9662;'}</span><span class="sq" style="background:${col}"></span><b>${esc(g)}</b><span class="gc">${gs.length}</span></td></tr>`;
       if (shut) return h;
       if (!gs.length) return h + `<tr class="none"><td class="l" colspan="${steps.length + 2}">None</td></tr>`;
-      return h + gs.map(p => {
-      const s = st.get(p.id), open = S.open === p.id, fin = s.cur === steps.length;
-      let h = `<tr class="pk ${open ? 'open' : ''} ${p.closed ? 'closed' : ''}" data-id="${p.id}">
-        <td class="l"><b>${esc(p.customer)}</b><div class="sub">${esc(p.name)}${p.owner ? ` · ${esc(p.owner)}` : ''}${(p.subs || []).length ? ` · ${p.subs.length} savings area${p.subs.length === 1 ? '' : 's'}` : ''}${itLink(p)}</div></td>
-        ${s.steps.map((x, i) => `<td>${i === 0 && conf(p) != null && !x.skip && x.n < x.of ? winPill(conf(p)) : dot(x, i, s.cur)}</td>`).join('')}
-        <td class="l now ${fin ? 'fin' : ''}">${p.closed ? 'Closed' : fin ? 'Finished' : esc(steps[s.cur].title)}</td></tr>`;
-      if (open) h += detail(p, s);
-      return h;
+      // one customer with several packages: a customer row with the combined share, its packages below
+      const byCust = new Map();
+      for (const p of gs) { if (!byCust.has(p.customer)) byCust.set(p.customer, []); byCust.get(p.customer).push(p); }
+      return h + [...byCust].map(([cust, ps]) => {
+        if (ps.length === 1) return pkRow(ps[0], false);
+        const comb = steps.map((x, i) => {
+          const live = ps.map(p => st.get(p.id).steps[i]).filter(z => !z.skip);
+          return live.length ? {n: live.reduce((t, z) => t + z.n, 0), of: live.reduce((t, z) => t + z.of, 0), skip: false} : {n: 0, of: 1, skip: true};
+        });
+        const earliest = Math.min(...ps.map(p => st.get(p.id).cur));
+        return `<tr class="cust"><td class="l"><b>${esc(cust)}</b><div class="sub">${ps.length} packages</div></td>
+          ${comb.map((x, i) => {
+            const cs = ps.map(conf);
+            const avg = i === 0 && cs.every(c => c != null) && x.n < x.of ? cs.reduce((t, c) => t + c, 0) / cs.length : null;
+            return `<td>${avg != null ? winPill(avg) : dot(x, i, -1)}</td>`;
+          }).join('')}
+          <td class="l now">${earliest === steps.length ? 'Finished' : esc(steps[earliest].title)}</td></tr>` + ps.map(p => pkRow(p, true)).join('');
       }).join('');
     }).join('')}</tbody></table>`;
 }

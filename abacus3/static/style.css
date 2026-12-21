@@ -150,3 +150,7 @@ tr.none td{color:var(--slate-light);font-size:13px;padding:8px 10px 12px 34px}
 tr.pk td.l:first-child{min-width:230px}
 .pill.conf{outline:2px dashed #9DB9DD;outline-offset:-2px}
 .pill.conf.part{background:#E3EEFB;color:#1D4E8F}
+tr.cust td{background:#F7FAFD;border-bottom:1px solid #E6EDF6}
+tr.cust td.l:first-child b{font-size:15px}
+tr.pk.under td.l:first-child{padding-left:34px;position:relative}
+tr.pk.under td.l:first-child::before{content:'';position:absolute;left:18px;top:0;bottom:0;border-left:2px solid #DCE6F2}
