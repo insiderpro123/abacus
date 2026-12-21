@@ -42,9 +42,11 @@ STEPS = [
         ["scope", "Scope and current position agreed", "Old Abacus 1, Scope & Current Status"],
         ["baseline", "Baseline spend benchmarked", "Old Abacus 2, Benchmarking & Baseline"]]},
     {"key": "discover", "title": "Discover", "ticks": [
-        ["market", "Market picture built", "Old Abacus 3 and 4, Market Picture, Strategic Hypotheses"],
-        ["people", "Stakeholders engaged", "Old Abacus 5, Stakeholder Engagement"],
-        ["info", "Information requests answered", "Old Abacus 6, Information Requests"]]},
+        # simplified 21 Dec 2026: discovery is mostly assessing the data the client sends us
+        ["request", "Data requested", "Old Abacus 6, Information Requests"],
+        ["received", "Data received", ""],
+        ["assessed", "Data assessed", "Old Abacus 3 and 4, Market Picture, Strategic Hypotheses"],
+        ["found", "Opportunities found", ""]]},
     {"key": "recommend", "title": "Recommend", "ticks": [
         ["options", "Alternatives costed", "Old Abacus 7, Alternatives & Financial Analysis"],
         ["signoff", "Recommendation signed off", "Old Abacus 8, Recommendation"]]},
