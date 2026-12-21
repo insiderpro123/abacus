@@ -9,6 +9,28 @@ const S = {data: null, view: 'current', q: '', open: null, edit: null, shut: new
 // packages grouped by their Inside Track 2.0 stage, as on Inside Track's Packages tab
 const STAGES = [['Pipeline', '#86B2EA'], ['Assessment', '#4C8FE0'], ['Execution', '#1663C7'], ['Collecting', '#12488C'], ['Collected', '#0B2A4A']];
 const NOLINK = 'Not in Inside Track';
+const TIMED = ['Assessment', 'Execution'];   // the Now column shows time left for these
+// start and end as Inside Track has them now (Abacus's own copy otherwise)
+const datesOf = p => { const it = p.inside_track_id != null && S.data.it[String(p.inside_track_id)]; return {start: (it && it.start) || p.start, end: (it && it.end) || p.end}; };
+const DAY = 86400000;
+function timeLeft(p) {
+  const {start, end} = datesOf(p);
+  if (!end) return '<span class="tl-none">No end date</span>';
+  const now = new Date(S.data.today + 'T00:00:00'), e = new Date(end + 'T00:00:00'), s = start ? new Date(start + 'T00:00:00') : null;
+  const left = Math.round((e - now) / DAY);
+  const frac = s && e > s ? Math.min(1, Math.max(0, (now - s) / (e - s))) : (left < 0 ? 1 : 0);
+  const label = left < 0 ? `Overdue ${fmtSpan(-left)}` : left === 0 ? 'Ends today' : `${fmtSpan(left)} left`;
+  const cls = left < 0 ? 'over' : frac >= 0.8 ? 'near' : '';
+  return `<div class="tl ${cls}" title="${start ? `${dmy(start)} to ` : 'Ends '}${dmy(end)}: ${Math.round(frac * 100)}% of the time used">
+    <div class="tl-bar"><span style="width:${Math.round(frac * 100)}%"></span></div><div class="tl-lab">${label}</div></div>`;
+}
+// a customer row shows the package that ends first
+const soonest = ps => [...ps].sort((a, b) => (datesOf(a).end || '9999').localeCompare(datesOf(b).end || '9999'))[0];
+function fmtSpan(days) {
+  if (days >= 60) return `${Math.round(days / 30.4)} months`;
+  if (days >= 14) return `${Math.round(days / 7)} weeks`;
+  return `${days} day${days === 1 ? '' : 's'}`;
+}
 const WON = ['Assessment', 'Execution', 'Collecting', 'Collected'];
 const LOCK = '<span class="pill locked" title="Locked in Pipeline: opens when the package moves to Assessment or Execution">&times;</span>';
 const isLocked = (p, i) => i > 0 && stageOf(p) === 'Pipeline' && !(p.opened || {})[S.data.steps[i].key];
@@ -72,7 +94,7 @@ function render() {
       <td class="l">${under ? `<b>${esc(p.name)}</b><div class="sub">${esc(p.owner || '')}${p.owner ? extra : extra.replace(/^ · /, '')}`
         : `<b>${esc(p.customer)}</b><div class="sub">${esc(p.name)}${p.owner ? ` · ${esc(p.owner)}` : ''}${extra}`}</div></td>
       ${s.steps.map((x, i) => `<td>${isLocked(p, i) ? LOCK : dot(x, i, s.cur)}</td>`).join('')}
-      <td class="l now ${fin ? 'fin' : ''}">${p.closed ? 'Closed' : conf(p) != null ? winPill(conf(p)) : fin ? 'Finished' : esc(steps[s.cur].title)}</td></tr>`;
+      <td class="l now ${fin ? 'fin' : ''}">${p.closed ? 'Closed' : conf(p) != null ? winPill(conf(p)) : TIMED.includes(stageOf(p)) ? timeLeft(p) : fin ? 'Finished' : esc(steps[s.cur].title)}</td></tr>`;
     if (open) h += detail(p, s);
     return h;
   };
@@ -99,7 +121,7 @@ function render() {
         const cs = ps.map(conf), avgConf = cs.every(c => c != null) ? cs.reduce((t, c) => t + c, 0) / cs.length : null;
         return `<tr class="cust"><td class="l"><b>${esc(cust)}</b><div class="sub">${ps.length} packages</div></td>
           ${comb.map((x, i) => `<td>${g === 'Pipeline' && ps.every(p => isLocked(p, i)) ? LOCK : dot(x, i, -1)}</td>`).join('')}
-          <td class="l now">${avgConf != null ? winPill(avgConf) : earliest === steps.length ? 'Finished' : esc(steps[earliest].title)}</td></tr>` + ps.map(p => pkRow(p, true)).join('');
+          <td class="l now">${avgConf != null ? winPill(avgConf) : TIMED.includes(g) ? timeLeft(soonest(ps)) : earliest === steps.length ? 'Finished' : esc(steps[earliest].title)}</td></tr>` + ps.map(p => pkRow(p, true)).join('');
       }).join('');
     }).join('')}</tbody></table>`;
 }
