@@ -148,7 +148,7 @@ function detail(p, s) {
   const steps = S.data.steps, done = p.progress || {};
   const dates = [p.start && `Start ${dmy(p.start)}`, p.end && `End ${dmy(p.end)}`].filter(Boolean).join(' · ');
   const subs = p.subs || [];
-  const showSubs = s.cur >= steps.findIndex(x => x.key === 'recommend') || subs.length;
+  const showSubs = !isLocked(p, 1) || subs.length;   // open once Discover is (opportunities found become savings areas)
   return `<tr class="det"><td colspan="${steps.length + 2}">
     ${stageOf(p) === 'Pipeline' ? '<div class="pipe-note">Pipeline: possible work. Only Kick-off is open; steps 2 to 5 unlock when it moves to Assessment or Execution in Inside Track. If the work was found during discovery, click <b>Found here</b> on Discover to open it now.</div>' : ''}
     <div class="det-head"><span class="sub">${esc(dates)}${p.notes ? `${dates ? ' · ' : ''}${esc(p.notes)}` : ''}</span>
@@ -164,7 +164,7 @@ function detail(p, s) {
         <button class="skipb" data-skip="${x.key}" data-id="${p.id}" data-on="${s.steps[i].skip ? 1 : 0}" title="${s.steps[i].skip ? 'Put this step back on the package' : 'Mark this step not needed on this package (shows as ×)'}">${s.steps[i].skip ? 'Needed' : 'Not needed'}</button></span></div>
       ${s.steps[i].skip ? `<div class="na-note">Not needed on this package${(p.skip[x.key] || {}).who ? ` (${esc(p.skip[x.key].who)}, ${dmy(p.skip[x.key].date)})` : ''}.</div>`
         : x.ticks.map(([k, label, was]) => { const key = `${x.key}.${k}`; return task(p, key, label, key, done[key], '', was); }).join('')}</div>`).join('')}</div>
-    ${showSubs ? `<div class="subs"><div class="subs-h"><b>Savings areas</b><span class="sub">Each savings area from the recommendation is its own sub work package, through SG1, SG2 and SG3.</span></div>
+    ${showSubs ? `<div class="subs"><div class="subs-h"><b>3. Recommend: savings areas, SG1 / SG2 / SG3</b><span class="sub">Add each opportunity found as a savings area; each one goes through SG1, SG2 and SG3 with its own ticks and attachments.</span></div>
       ${subs.length ? `<table class="subt"><thead><tr><th class="l">Savings area</th>${S.data.sg.map(g => `<th class="l">${g}</th>`).join('')}<th></th></tr></thead><tbody>
         ${subs.map(sb => `<tr><td class="l"><b>${esc(sb.name)}</b><div class="sub">${S.data.sg.filter(g => (sb.sg || {})[g]).length} of ${S.data.sg.length} done</div></td>
           ${S.data.sg.map(g => `<td class="l">${task(p, `sub${sb.id}.${g}`, g, g, (sb.sg || {})[g], `data-sid="${sb.id}" data-sg="${g}"`)}</td>`).join('')}
