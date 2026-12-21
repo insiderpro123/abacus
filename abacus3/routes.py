@@ -136,8 +136,66 @@ def it_packages() -> dict:
             return {}
     except Exception:  # noqa: BLE001 - Inside Track unreadable: Abacus works on without it
         return {}
-    return {str(p["id"]): {k: p.get(k) for k in ("customer", "name", "owner", "stage", "start", "end", "confidence")}
-            for p in data.get("packages", []) if isinstance(p, dict) and not p.get("nullified")}
+    pk = [p for p in data.get("packages", []) if isinstance(p, dict) and not p.get("nullified")]
+    shown = _it_on_screen(pk)
+    return {str(p["id"]): {**{k: p.get(k) for k in ("customer", "name", "owner", "stage", "start", "end", "confidence")},
+                           "shown": p["id"] in shown} for p in pk}
+
+
+def _it_model():
+    """Inside Track's money rules: its package on the site, its PC folder beside this one otherwise."""
+    try:
+        from inside_track import model
+        return model
+    except ImportError:
+        import sys
+        app_dir = str(IT_FILE.parents[1] / "app")
+        if app_dir not in sys.path:
+            sys.path.append(app_dir)
+        from inside_track import model
+        return model
+
+
+def _it_on_screen(pk) -> set:
+    """The ids Inside Track's Packages tab shows by default (its inWindow rule, cash view): money in
+    the three financial years on screen, or not Collected and the end date not before them."""
+    try:
+        model = _it_model()
+        res = model.compute(pk)
+    except Exception:  # noqa: BLE001 - no money rules: fall back to open packages only
+        return {p["id"] for p in pk if p.get("stage") != "Collected"}
+    t = model.mi(dt.date.fromisoformat(store.today()))
+    fy = t // 12 if t % 12 >= 3 else t // 12 - 1
+    lo, hi = (fy - 1) * 12 + 3, (fy + 1) * 12 + 3 + 11
+    out = set()
+    for p in pk:
+        cash = res.get(p["id"], {}).get("cash", {})
+        if any(lo <= m <= hi and round(sum(c.values())) != 0 for m, c in cash.items()):
+            out.add(p["id"])
+        elif p.get("stage") != "Collected":
+            end = _date(p.get("end"))
+            if not end or model.mi(dt.date.fromisoformat(end)) >= lo:
+                out.add(p["id"])
+    return out
+
+
+def _sync(data, its) -> int:
+    """Adds every package Inside Track shows that Abacus does not have yet. Returns how many."""
+    have = {str(p.get("inside_track_id")) for p in data["packages"]}
+    added = 0
+    for iid, it in sorted(its.items(), key=lambda kv: int(kv[0])):
+        if not it.get("shown") or iid in have:
+            continue
+        p = {"id": data["next_id"], "customer": it.get("customer") or "", "name": it.get("name") or "",
+             "owner": it.get("owner") or "", "start": _date(it.get("start")), "end": _date(it.get("end")),
+             "notes": "", "closed": False, "progress": {}, "subs": [], "files": {}, "inside_track_id": int(iid),
+             "created": store.now(), "created_by": "From Inside Track"}
+        data["next_id"] += 1
+        data["packages"].append(p)
+        added += 1
+    if added:
+        store.log(data, "Added from Inside Track", None, f"{added} package{'s' if added != 1 else ''} shown in Inside Track 2.0")
+    return added
 
 
 LOCK_MSG = "Locked while the package is in Pipeline: only Kick-off is open until it moves to Assessment or Execution."
@@ -259,6 +317,10 @@ def api_data():
     data = store.get()
     if _migrate(data):
         _, data = store.mutate(_migrate)
+    its = it_packages()
+    have = {str(p.get("inside_track_id")) for p in data["packages"]}
+    if any(it.get("shown") and iid not in have for iid, it in its.items()):
+        _, data = store.mutate(lambda d: _sync(d, its))
     return jsonify(payload(data))
 
 
