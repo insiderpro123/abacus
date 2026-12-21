@@ -5,7 +5,7 @@ entry here plus its route and template. See README "Adding a dashboard".
 
 Since 20 Oct 2026 every dashboard belongs to a group, Marketing or Process. The home
 page shows each group as its own section and the nav strip colours each group's tabs
-(Marketing orange, Process green: the same colours the Sprint Retro and Meeting Notes
+(Marketing orange, Process green, Finance purple: the same colours the Sprint Retro and Meeting Notes
 already use for those categories). Groups appear in GROUPS order, Marketing first, and
 the dashboards inside a group in DASHBOARDS order.
 
@@ -28,6 +28,7 @@ so an entry can go in before its page is finished.
 GROUPS = [
     {"key": "marketing", "title": "Marketing"},
     {"key": "process", "title": "Process"},
+    {"key": "finance", "title": "Finance"},     # 21 Dec 2026, for Inside Track
 ]
 
 DASHBOARDS = [
@@ -69,6 +70,6 @@ DASHBOARDS = [
         "emoji": "💷",
         "endpoint": "inside_track.index",
         "blurb": "Insider Pro's finance system: packages, cash and revenue, KPIs and Jira points. Has its own password.",
-        "group": "process",
+        "group": "finance",
     },
 ]
