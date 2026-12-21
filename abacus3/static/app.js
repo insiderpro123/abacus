@@ -9,6 +9,7 @@ const S = {data: null, view: 'current', q: '', open: null, edit: null, shut: new
 // packages grouped by their Inside Track 2.0 stage, as on Inside Track's Packages tab
 const STAGES = [['Pipeline', '#86B2EA'], ['Assessment', '#4C8FE0'], ['Execution', '#1663C7'], ['Collecting', '#12488C'], ['Collected', '#0B2A4A']];
 const NOLINK = 'Not in Inside Track';
+const WON = ['Assessment', 'Execution', 'Collecting', 'Collected'];
 const LOCK = '<span class="pill locked" title="Locked in Pipeline: opens when the package moves to Assessment or Execution">&times;</span>';
 const isLocked = (p, i) => i > 0 && stageOf(p) === 'Pipeline';
 const stageOf = p => { const it = p.inside_track_id != null && S.data.it[String(p.inside_track_id)]; return (it && it.stage) || NOLINK; };
@@ -22,7 +23,9 @@ async function api(method, url, body) {
 
 function state(p) {
   const done = p.progress || {}, skip = p.skip || {};
-  const steps = S.data.steps.map(s => ({n: s.ticks.filter(t => done[`${s.key}.${t[0]}`]).length, of: s.ticks.length, skip: !!skip[s.key]}));
+  const won = WON.includes(stageOf(p));   // Assessment on: Kick-off is done and no longer required
+  const steps = S.data.steps.map((s, i) => won && i === 0 ? {n: s.ticks.length, of: s.ticks.length, skip: false, auto: true}
+    : {n: s.ticks.filter(t => done[`${s.key}.${t[0]}`]).length, of: s.ticks.length, skip: !!skip[s.key]});
   let cur = steps.findIndex(s => !s.skip && s.n < s.of);
   if (cur < 0) cur = steps.length;
   return {steps, cur};
@@ -129,7 +132,9 @@ function detail(p, s) {
       <button class="btn btn-ghost btn-sm" data-act="edit" data-id="${p.id}">Edit</button>
       <button class="btn btn-ghost btn-sm" data-act="close" data-id="${p.id}">${p.closed ? 'Reopen' : 'Close package'}</button></div>
     <div class="cols">${steps.map((x, i) => isLocked(p, i) ? `<div class="col locked"><div class="h"><span>${i + 1}. ${esc(x.title)}</span><span class="cnt">Locked</span></div>
-      <div class="na-note">Opens when the package moves to Assessment or Execution.</div></div>` : `<div class="col ${i === s.cur ? 'cur' : ''} ${s.steps[i].skip ? 'na' : s.steps[i].n === s.steps[i].of ? 'all' : ''}">
+      <div class="na-note">Opens when the package moves to Assessment or Execution.</div></div>` : s.steps[i].auto ? `<div class="col all kdone"><div class="h"><span>${i + 1}. ${esc(x.title)}</span><span class="cnt">Done</span></div>
+      <div class="na-note">Done: the package is in ${esc(stageOf(p))}. These tasks are no longer required; files on them stay here.</div>
+      ${x.ticks.map(([k, label, was]) => { const key = `${x.key}.${k}`; return (p.files || {})[key] ? `<div class="task"><span class="tk"><span>${esc(label)}</span></span>${fileList(p, key)}</div>` : ''; }).join('')}</div>` : `<div class="col ${i === s.cur ? 'cur' : ''} ${s.steps[i].skip ? 'na' : s.steps[i].n === s.steps[i].of ? 'all' : ''}">
       <div class="h"><span>${i + 1}. ${esc(x.title)}</span><span class="cnt">${s.steps[i].skip ? '' : `${s.steps[i].n}/${s.steps[i].of}`}
         <button class="skipb" data-skip="${x.key}" data-id="${p.id}" data-on="${s.steps[i].skip ? 1 : 0}" title="${s.steps[i].skip ? 'Put this step back on the package' : 'Mark this step not needed on this package (shows as ×)'}">${s.steps[i].skip ? 'Needed' : 'Not needed'}</button></span></div>
       ${s.steps[i].skip ? `<div class="na-note">Not needed on this package${(p.skip[x.key] || {}).who ? ` (${esc(p.skip[x.key].who)}, ${dmy(p.skip[x.key].date)})` : ''}.</div>`

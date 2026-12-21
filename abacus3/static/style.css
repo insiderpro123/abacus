@@ -163,3 +163,5 @@ td.now .pill.conf{min-width:92px;max-width:none;width:auto;padding:0 10px}
   background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(255,255,255,.28) 6px 12px)}
 .col.locked{background:#EEF1F5;border-style:dashed;color:var(--slate-light)}
 .col.locked .h span:first-child{text-decoration:line-through;color:var(--slate-light)}
+.col.kdone{background:#F1FAF7}
+.col.kdone .cnt{color:var(--teal-600)}

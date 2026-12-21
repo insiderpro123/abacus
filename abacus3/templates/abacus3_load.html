@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Abacus 3.0</title>
+<title>Abacus</title>
 <link rel="icon" type="image/svg+xml" href="{{ url_for('abacus3.static', filename='ip-logo.svg') }}">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('abacus3.static', filename='style.css') }}?v=2">
@@ -12,7 +12,7 @@
 {% if site_nav %}{% if is_test %}{% include "_test_banner.html" ignore missing %}{% endif %}{% set nav_active = "abacus3" %}{% include "_nav.html" %}{% endif %}
 <main class="wrap" style="max-width:640px">
   <div class="card" style="padding:28px">
-    <h2 style="font-family:Sora;margin:0 0 8px">Load Abacus 3.0</h2>
+    <h2 style="font-family:Sora;margin:0 0 8px">Load Abacus</h2>
     <p class="sub" style="font-size:14px;line-height:1.5">One time only. On the PC, run <b>make_site_upload.py</b> in Abacus 3.0's folder, then choose the
       <b>abacus_site_upload.json</b> it makes. It brings the packages, attached forms and templates. The site is the one copy from then on.</p>
     {% if error %}<p class="err" style="display:block">{{ error }}</p>{% endif %}

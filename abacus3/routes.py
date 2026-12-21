@@ -151,14 +151,20 @@ def locked(p, step_key: str, its: dict | None = None) -> bool:
     return bool(it and it.get("stage") == "Pipeline")
 
 
-def state(p) -> dict:
-    """Where a package is: the first step not fully ticked, and ticks done of all."""
+WON = ("Assessment", "Execution", "Collecting", "Collected")
+
+
+def state(p, its: dict | None = None) -> dict:
+    """Where a package is: the first step not fully ticked, and ticks done of all. Once the
+    package is won (Assessment on in Inside Track), Kick-off counts as done."""
     prog, skip = p.get("progress") or {}, p.get("skip") or {}
+    it = (its or {}).get(str(p.get("inside_track_id")))
+    won = bool(it and it.get("stage") in WON)
     cur, n, of = len(STEPS), 0, 0
     for i, s in enumerate(STEPS):
         if s["key"] in skip:            # not needed on this package: counts as done
             continue
-        done = sum(f"{s['key']}.{t[0]}" in prog for t in s["ticks"])
+        done = len(s["ticks"]) if won and i == 0 else sum(f"{s['key']}.{t[0]}" in prog for t in s["ticks"])
         n, of = n + done, of + len(s["ticks"])
         if done < len(s["ticks"]) and cur == len(STEPS):
             cur = i
@@ -585,7 +591,8 @@ def api_file_remove(pid, stored):
 @bp.get(f"{API}/by-inside-track")
 def api_by_it():
     """For Inside Track's package card: {inside track id: {id, step, title, n, of}}."""
-    return jsonify({str(p["inside_track_id"]): {"id": p["id"], "closed": bool(p.get("closed")), **state(p)}
+    its = it_packages()
+    return jsonify({str(p["inside_track_id"]): {"id": p["id"], "closed": bool(p.get("closed")), **state(p, its)}
                     for p in store.get()["packages"] if p.get("inside_track_id") is not None})
 
 
