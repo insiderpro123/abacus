@@ -35,9 +35,10 @@ def _setup(state):
 
 # Each tick: [key, label, the old Abacus processes it folds in].
 STEPS = [
-    {"key": "win", "title": "Win", "ticks": [
-        ["loe", "LOE signed", ""], ["fee", "Fee and gain share agreed", ""]]},
+    # No Win step (21 Dec 2026): a package is won once it is in Assessment or Execution in
+    # Inside Track; Pipeline is possible work, shown with its confidence instead.
     {"key": "kickoff", "title": "Kick-off", "ticks": [
+        ["loe", "LOE signed", ""], ["fee", "Fee and gain share agreed", ""],
         ["scope", "Scope and current position agreed", "Old Abacus 1, Scope & Current Status"],
         ["baseline", "Baseline spend benchmarked", "Old Abacus 2, Benchmarking & Baseline"]]},
     {"key": "discover", "title": "Discover", "ticks": [
@@ -56,11 +57,11 @@ STEPS = [
 ]
 TICK_LABEL = {f"{s['key']}.{t[0]}": f"{s['title']}: {t[1]}" for s in STEPS for t in s["ticks"]}
 
-# Templates to fill out, by task key ("win.loe", or "SG1" for every savings area). Paths are
+# Templates to fill out, by task key ("kickoff.loe", or "SG1" for every savings area). Paths are
 # relative to the 01 Standardisation folder, so Abacus always opens the current master.
 STANDARDISATION = Path(__file__).resolve().parents[5]
 TEMPLATES = {
-    "win.loe": [
+    "kickoff.loe": [
         "Process - Letter of Engagement/03 Live/LOE/InsiderPro-Benchmark-LOE-Contract.docx",
         "Process - Letter of Engagement/03 Live/LOE/InsiderPro-Benchmark-LOE-Letter.docx",
         "Process - Letter of Engagement/03 Live/LOE/InsiderPro-Transform-LOE-Contract.docx",
@@ -76,8 +77,22 @@ MAX_FILE = 30 * 1024 * 1024
 
 
 def _tpl_stored(key, n):
-    """On the site the templates live in the database (loaded with the data), under this name."""
-    return f"template:{key}:{n}"
+    """On the site the templates live in the database (loaded with the data), under this name.
+    The LOEs were loaded under the old Win step's key, so that name is kept."""
+    return f"template:{ {'kickoff.loe': 'win.loe'}.get(key, key)}:{n}"
+
+
+def _migrate(data) -> bool:
+    """Win was folded into Kick-off: move any win.* ticks, files and skips across. True if changed."""
+    changed = False
+    for p in data.get("packages", []):
+        for field in ("progress", "files"):
+            d = p.get(field) or {}
+            for k in [k for k in d if k.startswith("win.")]:
+                d.setdefault("kickoff." + k[4:], d.pop(k)); changed = True
+        if "win" in (p.get("skip") or {}):
+            p["skip"].pop("win"); changed = True
+    return changed
 
 
 def _tpl_bytes(key, n):
@@ -224,7 +239,10 @@ def load_first():
 
 @bp.get(f"{API}/data")
 def api_data():
-    return jsonify(payload(store.get()))
+    data = store.get()
+    if _migrate(data):
+        _, data = store.mutate(_migrate)
+    return jsonify(payload(data))
 
 
 def _clean(body: dict, base: dict) -> tuple[dict, str | None]:
@@ -322,7 +340,7 @@ def api_delete(pid):
 
 @bp.put(f"{API}/progress")
 def api_progress():
-    """Tick or untick one step: {id, key: "win.loe", done: true|false}."""
+    """Tick or untick one step: {id, key: "kickoff.loe", done: true|false}."""
     body = request.get_json(force=True) or {}
     key = str(body.get("key") or "")
     if key not in TICK_LABEL:
@@ -475,7 +493,7 @@ def template(key, n):
 
 
 def _task_ok(p, key):
-    """A task a file can hang on: a step tick ("win.loe") or a savings area's SG ("sub3.SG1")."""
+    """A task a file can hang on: a step tick ("kickoff.loe") or a savings area's SG ("sub3.SG1")."""
     if key in TICK_LABEL:
         return TICK_LABEL[key]
     m = re.fullmatch(r"sub(\d+)\.(SG[123])", key)

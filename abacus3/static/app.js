@@ -46,9 +46,9 @@ function render() {
     $('#list').innerHTML = `<div class="empty">${S.q ? 'No packages match.' : 'No packages yet. <b>+ New package</b> adds one.'}</div>`;
     return;
   }
-  // Pipeline packages are still being won: their Win cell shows Inside Track's confidence instead
+  // Pipeline is possible work: its Now cell shows Inside Track's confidence of winning it
   const conf = p => { const it = stageOf(p) === 'Pipeline' && S.data.it[String(p.inside_track_id)]; return it && it.confidence != null ? Number(it.confidence) : null; };
-  const winPill = c => `<span class="pill conf ${c >= 100 ? 'full' : c > 0 ? 'part' : ''}" title="Inside Track confidence of winning it">${Math.round(c)}%</span>`;
+  const winPill = c => `<span class="pill conf ${c >= 100 ? 'full' : c > 0 ? 'part' : ''}" title="Inside Track confidence of winning it">${Math.round(c)}% likely</span>`;
   const dot = (s, i, cur) => s.skip ? `<span class="pill na ${i === cur ? 'cur' : ''}" title="Not needed on this package">&times;</span>`
     : `<span class="pill ${s.n === s.of ? 'full' : s.n ? 'part' : ''} ${i === cur ? 'cur' : ''}" title="${s.n} of ${s.of} done">${Math.round(100 * s.n / s.of)}%</span>`;
   const itLink = p => {
@@ -63,8 +63,8 @@ function render() {
     let h = `<tr class="pk ${under ? 'under' : ''} ${open ? 'open' : ''} ${p.closed ? 'closed' : ''}" data-id="${p.id}">
       <td class="l">${under ? `<b>${esc(p.name)}</b><div class="sub">${esc(p.owner || '')}${p.owner ? extra : extra.replace(/^ · /, '')}`
         : `<b>${esc(p.customer)}</b><div class="sub">${esc(p.name)}${p.owner ? ` · ${esc(p.owner)}` : ''}${extra}`}</div></td>
-      ${s.steps.map((x, i) => `<td>${i === 0 && conf(p) != null && !x.skip && x.n < x.of ? winPill(conf(p)) : dot(x, i, s.cur)}</td>`).join('')}
-      <td class="l now ${fin ? 'fin' : ''}">${p.closed ? 'Closed' : fin ? 'Finished' : esc(steps[s.cur].title)}</td></tr>`;
+      ${s.steps.map((x, i) => `<td>${dot(x, i, s.cur)}</td>`).join('')}
+      <td class="l now ${fin ? 'fin' : ''}">${p.closed ? 'Closed' : conf(p) != null ? winPill(conf(p)) : fin ? 'Finished' : esc(steps[s.cur].title)}</td></tr>`;
     if (open) h += detail(p, s);
     return h;
   };
@@ -88,13 +88,10 @@ function render() {
           return live.length ? {n: live.reduce((t, z) => t + z.n, 0), of: live.reduce((t, z) => t + z.of, 0), skip: false} : {n: 0, of: 1, skip: true};
         });
         const earliest = Math.min(...ps.map(p => st.get(p.id).cur));
+        const cs = ps.map(conf), avgConf = cs.every(c => c != null) ? cs.reduce((t, c) => t + c, 0) / cs.length : null;
         return `<tr class="cust"><td class="l"><b>${esc(cust)}</b><div class="sub">${ps.length} packages</div></td>
-          ${comb.map((x, i) => {
-            const cs = ps.map(conf);
-            const avg = i === 0 && cs.every(c => c != null) && x.n < x.of ? cs.reduce((t, c) => t + c, 0) / cs.length : null;
-            return `<td>${avg != null ? winPill(avg) : dot(x, i, -1)}</td>`;
-          }).join('')}
-          <td class="l now">${earliest === steps.length ? 'Finished' : esc(steps[earliest].title)}</td></tr>` + ps.map(p => pkRow(p, true)).join('');
+          ${comb.map((x, i) => `<td>${dot(x, i, -1)}</td>`).join('')}
+          <td class="l now">${avgConf != null ? winPill(avgConf) : earliest === steps.length ? 'Finished' : esc(steps[earliest].title)}</td></tr>` + ps.map(p => pkRow(p, true)).join('');
       }).join('');
     }).join('')}</tbody></table>`;
 }
@@ -121,7 +118,7 @@ function detail(p, s) {
   const steps = S.data.steps, done = p.progress || {};
   const dates = [p.start && `Start ${dmy(p.start)}`, p.end && `End ${dmy(p.end)}`].filter(Boolean).join(' · ');
   const subs = p.subs || [];
-  const showSubs = s.cur >= 3 || subs.length;
+  const showSubs = s.cur >= steps.findIndex(x => x.key === 'recommend') || subs.length;
   return `<tr class="det"><td colspan="${steps.length + 2}">
     <div class="det-head"><span class="sub">${esc(dates)}${p.notes ? `${dates ? ' · ' : ''}${esc(p.notes)}` : ''}</span>
       <span class="spacer"></span>
