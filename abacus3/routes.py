@@ -580,6 +580,74 @@ def api_sub_delete(pid, sid):
     return jsonify({"id": pid, "data": payload(data)})
 
 
+# money on a savings area, a year's figure in pounds: baseline spend, found at SG1, agreed at SG2,
+# delivered at SG3. Blank stays blank (facts only). The package holds the gain share %.
+MONEY = {"baseline": "Baseline spend", "found": "Found (SG1)", "agreed": "Agreed (SG2)", "delivered": "Delivered (SG3)"}
+
+
+def _money(v):
+    """A pound figure from the page, or None for blank. Raises ValueError on anything else."""
+    if v is None or str(v).strip() == "":
+        return None
+    n = float(str(v).replace(",", "").replace("£", "").strip())
+    if n < 0 or n > 1e10:
+        raise ValueError
+    return round(n, 2)
+
+
+@bp.put(f"{API}/packages/<int:pid>/subs/<int:sid>/money")
+def api_sub_money(pid, sid):
+    """Set one figure on a savings area: {field: "found", value: 159000 or ""}."""
+    body = request.get_json(force=True) or {}
+    field = str(body.get("field") or "")
+    if field not in MONEY:
+        return jsonify({"error": "Unknown figure"}), 400
+    try:
+        val = _money(body.get("value"))
+    except ValueError:
+        return jsonify({"error": "Enter a pound figure, e.g. 159000."}), 400
+
+    def go(data):
+        p = _find(data, pid)
+        s = _sub(p, sid) if p else None
+        if s is None:
+            return False
+        if s.get(field) != val:
+            s[field] = val
+            store.log(data, "Figure set", p, f"{s['name']}: {MONEY[field]} {'blank' if val is None else f'£{val:,.0f}'}")
+        return True
+
+    ok, data = store.mutate(go)
+    if not ok:
+        return jsonify({"error": "That savings area no longer exists."}), 404
+    return jsonify({"id": pid, "data": payload(data)})
+
+
+@bp.put(f"{API}/packages/<int:pid>/share")
+def api_share(pid):
+    """Gain share % on a package: {value: 30 or ""}."""
+    try:
+        val = _money((request.get_json(force=True) or {}).get("value"))
+        if val is not None and val > 100:
+            raise ValueError
+    except ValueError:
+        return jsonify({"error": "Enter a percentage from 0 to 100."}), 400
+
+    def go(data):
+        p = _find(data, pid)
+        if p is None:
+            return False
+        if p.get("share") != val:
+            p["share"] = val
+            store.log(data, "Gain share set", p, "blank" if val is None else f"{val:g}%")
+        return True
+
+    ok, data = store.mutate(go)
+    if not ok:
+        return jsonify({"error": "That package no longer exists."}), 404
+    return jsonify({"id": pid, "data": payload(data)})
+
+
 @bp.put(f"{API}/sg")
 def api_sg():
     """Tick or untick SG1/SG2/SG3 on a savings area: {id, sid, key: "SG1", done}."""

@@ -219,3 +219,26 @@ table.subt th:first-child{width:20%}
 table.subt th:last-child{width:40px}
 table.subt td .task{gap:6px}
 .col .h .cnt{margin-left:auto;white-space:nowrap}
+
+/* money, 22 Dec 2026 */
+.money{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+.mt{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 18px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:2px;position:relative;overflow:hidden}
+.mt::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:#C9D6E6}
+.mt-found::before{background:var(--blue-300)}.mt-agreed::before{background:var(--blue)}.mt-delivered::before{background:var(--teal)}
+.mt-share{background:var(--grad-brand);border:none;color:#fff}.mt-share::before{display:none}
+.ml{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--slate-light)}
+.mt-share .ml{color:rgba(255,255,255,.85)}
+.mv{font-family:'Sora';font-weight:800;font-size:26px;line-height:1.15}
+.mb{font-family:'Inter';font-weight:500;font-size:13px;color:var(--slate-light)}
+.mt-share .mb{color:rgba(255,255,255,.8)}
+.m-found{color:#2B74D6;font-weight:600}.m-agreed{color:#1D4E8F;font-weight:600}.m-delivered{color:var(--teal-600);font-weight:700}
+tr.grp .gm{margin-left:14px;font-size:12.5px}
+.mi{display:flex;align-items:center;gap:4px;margin-top:6px;font-size:11.5px;color:var(--slate-light)}
+.mi>span:first-child{min-width:62px}
+.mi .pre{color:var(--slate);font-weight:600}
+.min{width:96px;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:13px;font-weight:600;background:#fff;color:var(--ink)}
+.min:focus{outline:none;border-color:var(--blue-300);box-shadow:0 0 0 3px rgba(22,99,199,.12)}
+.min.sh{width:56px}
+tr.mtot td{background:#F7FAFD;border-bottom:none}
+.share{font-size:13px;font-weight:600;margin-right:14px}
+@media (max-width:700px){.money{grid-template-columns:repeat(2,1fr)}}

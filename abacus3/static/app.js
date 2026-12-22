@@ -9,7 +9,27 @@ const S = {data: null, view: 'current', q: '', open: null, edit: null, shut: new
 // packages grouped by their Inside Track 2.0 stage, as on Inside Track's Packages tab
 const STAGES = [['Pipeline', '#86B2EA'], ['Assessment', '#4C8FE0'], ['Execution', '#1663C7'], ['Collecting', '#12488C'], ['Collected', '#0B2A4A']];
 const NOLINK = 'Not in Inside Track';
-const TIMED = ['Assessment', 'Execution'];   // the Now column shows time left for these
+const TIMED = ['Assessment', 'Execution'];
+// money: a year's pounds on each savings area, found (SG1), agreed (SG2), delivered (SG3)
+const MF = [['found', 'Found', 'SG1'], ['agreed', 'Agreed', 'SG2'], ['delivered', 'Delivered', 'SG3']];
+const SGF = {SG1: 'found', SG2: 'agreed', SG3: 'delivered'};
+function gbp(n) {
+  if (n == null) return '';
+  const a = Math.abs(n);
+  if (a >= 1e6) return `£${(n / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace(/\.0$/, '')}m`;
+  if (a >= 1e3) return `£${Math.round(n / 1e3)}k`;
+  return `£${Math.round(n)}`;
+}
+// totals over packages; null when nothing is entered, so blanks never read as £0
+function money(ps) {
+  const t = {baseline: null, found: null, agreed: null, delivered: null, share: null};
+  for (const p of ps) for (const sb of (p.subs || [])) {
+    for (const k of ['baseline', 'found', 'agreed', 'delivered']) if (sb[k] != null) t[k] = (t[k] || 0) + sb[k];
+    if (sb.delivered != null && p.share != null) t.share = (t.share || 0) + sb.delivered * p.share / 100;
+  }
+  return t;
+}
+const moneyLine = t => MF.filter(([k]) => t[k] != null).map(([k, l]) => `<span class="m-${k}">${gbp(t[k])} ${l.toLowerCase()}</span>`).join(' · ');   // the Now column shows time left for these
 // start and end as Inside Track has them now (Abacus's own copy otherwise)
 const datesOf = p => { const it = p.inside_track_id != null && S.data.it[String(p.inside_track_id)]; return {start: (it && it.start) || p.start, end: (it && it.end) || p.end}; };
 const DAY = 86400000;
@@ -68,6 +88,11 @@ function render() {
   const at = new Array(steps.length + 1).fill(0);
   let pipe = 0;
   const st = new Map(rows.map(p => { const s = state(p); if (stageOf(p) === 'Pipeline') pipe++; else at[s.cur]++; return [p.id, s]; }));
+  const mt = money(rows.filter(p => !p.closed));
+  $('#money').hidden = false;
+  $('#money').innerHTML = [['found', 'Found', 'Savings found at SG1, a year'], ['agreed', 'Agreed', 'Savings the client agreed at SG2, a year'],
+    ['delivered', 'Delivered', 'Savings delivered at SG3, a year'], ['share', 'Our share', 'Gain share on delivered savings']].map(([k, l, tip]) =>
+    `<div class="mt mt-${k}" title="${tip}"><span class="ml">${l}</span><span class="mv">${mt[k] == null ? '<span class="mb">Not entered</span>' : gbp(mt[k])}</span></div>`).join('');
   $('#steps').hidden = false;
   $('#steps').innerHTML = `<div class="step pipe" data-tip="Possible work. The steps start once it moves to Assessment or Execution in Inside Track."><span class="n">&#9679;</span><b>Pipeline</b><span class="c">${pipe}</span></div>` + steps.map((s, i) => `<div class="step" data-tip="${esc(s.ticks.map(t => esc(t[1])).join('<br>'))}">
       <span class="n">${i + 1}</span><b>${esc(s.title)}</b><span class="c">${at[i]}</span></div>`).join('') +
@@ -89,7 +114,7 @@ function render() {
   };
   const pkRow = (p, under) => {
     const s = st.get(p.id), open = S.open === p.id, fin = s.cur === steps.length;
-    const extra = `${stageOf(p) === 'Pipeline' && (p.opened || {}).discover ? ' · <span class="found-tag">Found in Discover</span>' : ''}${(p.subs || []).length ? ` · ${p.subs.length} savings area${p.subs.length === 1 ? '' : 's'}` : ''}${itLink(p)}`;
+    const extra = `${stageOf(p) === 'Pipeline' && (p.opened || {}).discover ? ' · <span class="found-tag">Found in Discover</span>' : ''}${(p.subs || []).length ? ` · ${moneyLine(money([p])) || `${p.subs.length} savings area${p.subs.length === 1 ? '' : 's'}`}` : ''}${itLink(p)}`;
     let h = `<tr class="pk ${under ? 'under' : ''} ${open ? 'open' : ''} ${p.closed ? 'closed' : ''}" data-id="${p.id}">
       <td class="l">${under ? `<b>${esc(p.name)}</b><div class="sub">${esc(p.owner || '')}${p.owner ? extra : extra.replace(/^ · /, '')}`
         : `<b>${esc(p.customer)}</b><div class="sub">${esc(p.name)}${p.owner ? ` · ${esc(p.owner)}` : ''}${extra}`}</div></td>
@@ -105,7 +130,7 @@ function render() {
     ${groups.map(([g, col]) => {
       const gs = rows.filter(p => stageOf(p) === g), shut = S.shut.has(g) && !S.q;
       let h = `<tr class="grp ${shut ? 'shut' : ''}" data-g="${esc(g)}"><td class="l" colspan="${steps.length + 2}">
-        <span class="caret">${shut ? '&#9656;' : '&#9662;'}</span><span class="sq" style="background:${col}"></span><b>${esc(g)}</b><span class="gc">${gs.length}</span></td></tr>`;
+        <span class="caret">${shut ? '&#9656;' : '&#9662;'}</span><span class="sq" style="background:${col}"></span><b>${esc(g)}</b><span class="gc">${gs.length}</span>${moneyLine(money(gs)) ? `<span class="gm">${moneyLine(money(gs))}</span>` : ''}</td></tr>`;
       if (shut) return h;
       if (!gs.length) return h + `<tr class="none"><td class="l" colspan="${steps.length + 2}">None</td></tr>`;
       // one customer with several packages: a customer row with the combined share, its packages below
@@ -119,7 +144,7 @@ function render() {
         });
         const earliest = Math.min(...ps.map(p => st.get(p.id).cur));
         const cs = ps.map(conf), avgConf = cs.every(c => c != null) ? cs.reduce((t, c) => t + c, 0) / cs.length : null;
-        return `<tr class="cust"><td class="l"><b>${esc(cust)}</b><div class="sub">${ps.length} packages</div></td>
+        return `<tr class="cust"><td class="l"><b>${esc(cust)}</b><div class="sub">${ps.length} packages${moneyLine(money(ps)) ? ` · ${moneyLine(money(ps))}` : ''}</div></td>
           ${comb.map((x, i) => `<td>${g === 'Pipeline' && ps.every(p => isLocked(p, i)) ? LOCK : dot(x, i, -1)}</td>`).join('')}
           <td class="l now">${avgConf != null ? winPill(avgConf) : TIMED.includes(g) ? timeLeft(soonest(ps)) : earliest === steps.length ? 'Finished' : esc(steps[earliest].title)}</td></tr>` + ps.map(p => pkRow(p, true)).join('');
       }).join('');
@@ -136,6 +161,10 @@ function tplButton(tkey) {
   const link = t => `<a href="/abacus3/template/${tkey}/${t.n}">${esc(t.name.replace(/\.docx$/i, '').replace(/^InsiderPro-/, '').replace(/-/g, ' '))}</a>`;
   if (ts.length === 1) return `<a class="mini" href="/abacus3/template/${tkey}/${ts[0].n}" title="Download ${esc(ts[0].name)}">Template</a>`;
   return `<details class="tpl"><summary class="mini">Templates (${ts.length})</summary><div class="tpl-list">${ts.map(link).join('')}</div></details>`;
+}
+function mIn(p, sb, field, label) {
+  return `<label class="mi"><span>${label}</span><span class="pre">£</span><input class="min" data-money="${field}" data-id="${p.id}" data-sid="${sb.id}"
+    value="${sb[field] ?? ''}" inputmode="decimal" placeholder="a year"></label>`;
 }
 function task(p, key, label, tkey, d, extra = '', tip = '') {
   return `<div class="task ${d ? 'done' : ''}">
@@ -166,14 +195,21 @@ function detail(p, s) {
         : x.ticks.map(([k, label, was]) => { const key = `${x.key}.${k}`; return task(p, key, label, key, done[key], '', was); }).join('')}</div>`).join('')}</div>
     ${showSubs ? `<div class="subs"><div class="subs-h"><b>3. Recommend: savings areas, SG1 / SG2 / SG3</b><span class="sub">Add each opportunity found as a savings area; each one goes through SG1, SG2 and SG3 with its own ticks and attachments.</span></div>
       ${subs.length ? `<table class="subt"><thead><tr><th class="l">Savings area</th>${S.data.sg.map(g => `<th class="l">${g}</th>`).join('')}<th></th></tr></thead><tbody>
-        ${subs.map(sb => `<tr><td class="l"><b>${esc(sb.name)}</b><div class="sub">${S.data.sg.filter(g => (sb.sg || {})[g]).length} of ${S.data.sg.length} done</div></td>
-          ${S.data.sg.map(g => `<td class="l">${task(p, `sub${sb.id}.${g}`, g, g, (sb.sg || {})[g], `data-sid="${sb.id}" data-sg="${g}"`)}</td>`).join('')}
-          <td><button class="x big" data-subdel="${sb.id}" data-id="${p.id}" title="Delete this savings area">&times;</button></td></tr>`).join('')}</tbody></table>` : ''}
+        ${subs.map(sb => `<tr><td class="l"><b>${esc(sb.name)}</b><div class="sub">${S.data.sg.filter(g => (sb.sg || {})[g]).length} of ${S.data.sg.length} done</div>
+            ${mIn(p, sb, 'baseline', 'Baseline spend')}</td>
+          ${S.data.sg.map(g => `<td class="l">${task(p, `sub${sb.id}.${g}`, g, g, (sb.sg || {})[g], `data-sid="${sb.id}" data-sg="${g}"`)}${SGF[g] ? mIn(p, sb, SGF[g], MF.find(m => m[0] === SGF[g])[1]) : ''}</td>`).join('')}
+          <td><button class="x big" data-subdel="${sb.id}" data-id="${p.id}" title="Delete this savings area">&times;</button></td></tr>`).join('')}
+        ${(() => { const t = money([p]); return `<tr class="mtot"><td class="l"><b>Total</b>${t.baseline != null ? `<div class="sub">${gbp(t.baseline)} baseline</div>` : ''}</td>
+          ${S.data.sg.map(g => `<td class="l"><b>${SGF[g] && t[SGF[g]] != null ? gbp(t[SGF[g]]) : '-'}</b></td>`).join('')}<td></td></tr>
+          <tr class="mtot"><td class="l" colspan="${S.data.sg.length + 2}"><label class="share">Gain share <input class="min sh" data-share="${p.id}" value="${p.share ?? ''}" inputmode="decimal" placeholder="%"> %</label>
+          <span class="sub">${t.share != null ? `Our share of delivered savings: <b>${gbp(t.share)}</b> a year` : p.share == null ? 'Enter the gain share % from the LOE to see our share.' : 'Our share shows once delivered savings are entered.'}</span></td></tr>`; })()}
+        </tbody></table>` : ''}
       <div class="subadd"><input data-subname="${p.id}" placeholder="New savings area, e.g. Medical bags" maxlength="80"><button class="btn btn-ghost btn-sm" data-subadd="${p.id}">Add savings area</button></div></div>` : ''}
   </td></tr>`;
 }
 function renderChanges() {
   $('#steps').hidden = true;
+  $('#money').hidden = true;
   const q = S.q.toLowerCase();
   const rows = S.data.changes.filter(c => !q || `${c.package} ${c.who} ${c.action} ${c.what}`.toLowerCase().includes(q));
   $('#list').innerHTML = rows.length ? `<table class="chg"><thead><tr><th class="l">When</th><th class="l">What</th><th class="l">Package</th><th class="l">Detail</th></tr></thead><tbody>
@@ -294,6 +330,15 @@ function wire() {
   $('#list').addEventListener('change', async e => {
     const t = e.target;
     if (t.dataset.attach) { upload(t); return; }
+    if (t.dataset.money || t.dataset.share) {
+      try {
+        const j = t.dataset.money
+          ? await api('PUT', `/api/abacus3/packages/${t.dataset.id}/subs/${t.dataset.sid}/money`, {field: t.dataset.money, value: t.value})
+          : await api('PUT', `/api/abacus3/packages/${t.dataset.share}/share`, {value: t.value});
+        setData(j.data); render();
+      } catch (err) { toast(err.message, true); }
+      return;
+    }
     if (!t.matches('input[type=checkbox]')) return;
     t.disabled = true;
     const id = Number(t.dataset.id);
