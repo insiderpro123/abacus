@@ -177,3 +177,45 @@ td.now .pill.conf{min-width:92px;max-width:none;width:auto;padding:0 10px}
 .tl.over .tl-lab{color:#B23A36}
 .tl-none{font-size:12px;color:var(--slate-light)}
 td.now{min-width:150px}
+
+/* ---- polish, 22 Dec 2026 ---- */
+.card,.tablecard{border-radius:16px}
+th{font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--slate-light);background:#fff;padding:14px 8px}
+th.l{padding-left:20px}
+thead th:not(.l){width:11%}
+td{padding-top:11px;padding-bottom:11px}
+tr.pk td{border-bottom:1px solid #EEF3F9}
+/* step pills: one size, rounded, a fill that shows how far each step is */
+.pill{width:78px;min-width:78px;max-width:78px;height:30px;border-radius:999px;font-size:12.5px;background:#F1F4F8;color:#8A98AB;
+  border:1px solid #E3E9F1;transition:transform .12s ease}
+tr.pk:hover .pill{transform:translateY(-1px)}
+.pill.part{background:linear-gradient(90deg,#BFEAE3 var(--p),#F1F8F6 var(--p));border-color:#BFE8E2;color:#0E7C70}
+.pill.full{background:var(--teal);border-color:var(--teal);color:#fff}
+.pill.na{background:#E7ECF2;border-color:#E7ECF2;color:#6B7B91;font-size:14px}
+.pill.locked{background:#fff;background-image:none;border:1px dashed #D3DCE7;color:#B3BFCE;font-size:12px}
+.pill.cur{box-shadow:0 0 0 3px rgba(22,99,199,.14);border-color:var(--blue-300)}
+.pill.full.cur{box-shadow:0 0 0 3px rgba(18,181,165,.22)}
+/* Now column: bars for confidence (blue) and time left (teal) */
+.tl.conf .tl-bar span{background:linear-gradient(90deg,var(--blue-300),var(--blue))}
+.tl.conf .tl-lab{color:#1D4E8F}
+.tl-bar{height:7px}
+/* stage groups and customer rows */
+tr.grp td{padding-top:18px;padding-bottom:10px;background:#fff;border-bottom:1px solid var(--line)}
+tr.grp .sq{width:10px;height:10px;border-radius:50%}
+tr.cust td{background:#FAFCFE}
+tr.cust td.l:first-child b{font-size:14.5px}
+tr.pk.under td.l:first-child::before{border-left:2px solid #E3EBF4}
+/* detail: five step cards in a row on wide screens */
+.cols{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+@media (max-width:1300px){.cols{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:800px){.cols{grid-template-columns:1fr}}
+.col{border-radius:14px;padding:12px 14px;box-shadow:0 1px 3px rgba(11,42,74,.05)}
+.col .h{font-size:13.5px;flex-wrap:wrap;gap:6px;align-items:center;padding-bottom:8px;border-bottom:1px solid #EEF3F9;margin-bottom:8px}
+.col.kdone{background:linear-gradient(180deg,#EFFAF7,#fff);border-color:#CDEDE6}
+.col.locked{background:#FAFBFD;box-shadow:none}
+.subs{border-radius:14px;box-shadow:0 1px 3px rgba(11,42,74,.05)}
+table.subt{table-layout:fixed}
+table.subt th:first-child{width:20%}
+table.subt th:last-child{width:40px}
+table.subt td .task{gap:6px}
+.col .h .cnt{margin-left:auto;white-space:nowrap}

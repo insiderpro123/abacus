@@ -32,7 +32,7 @@ function fmtSpan(days) {
   return `${days} day${days === 1 ? '' : 's'}`;
 }
 const WON = ['Assessment', 'Execution', 'Collecting', 'Collected'];
-const LOCK = '<span class="pill locked" title="Locked in Pipeline: opens when the package moves to Assessment or Execution">&times;</span>';
+const LOCK = '<span class="pill locked" title="Locked in Pipeline: opens when the package moves to Assessment or Execution"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2h.5A1 1 0 0 1 13 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h.5Zm1.5 0h4V5a2 2 0 0 0-4 0v2Z"/></svg></span>';
 const isLocked = (p, i) => i > 0 && stageOf(p) === 'Pipeline' && !(p.opened || {})[S.data.steps[i].key];
 const OPENABLE = ['discover'];   // Pipeline work found during discovery can open Discover
 const stageOf = p => { const it = p.inside_track_id != null && S.data.it[String(p.inside_track_id)]; return (it && it.stage) || NOLINK; };
@@ -78,9 +78,9 @@ function render() {
   }
   // Pipeline is possible work: its Now cell shows Inside Track's confidence of winning it
   const conf = p => { const it = stageOf(p) === 'Pipeline' && S.data.it[String(p.inside_track_id)]; return it && it.confidence != null ? Number(it.confidence) : null; };
-  const winPill = c => `<span class="pill conf ${c >= 100 ? 'full' : c > 0 ? 'part' : ''}" title="Inside Track confidence of winning it">${Math.round(c)}% likely</span>`;
+  const winPill = c => `<div class="tl conf" title="Inside Track confidence of winning it"><div class="tl-bar"><span style="width:${Math.max(0, Math.min(100, Math.round(c)))}%"></span></div><div class="tl-lab">${Math.round(c)}% likely</div></div>`;
   const dot = (s, i, cur) => s.skip ? `<span class="pill na ${i === cur ? 'cur' : ''}" title="Not needed on this package">&times;</span>`
-    : `<span class="pill ${s.n === s.of ? 'full' : s.n ? 'part' : ''} ${i === cur ? 'cur' : ''}" title="${s.n} of ${s.of} done">${Math.round(100 * s.n / s.of)}%</span>`;
+    : `<span class="pill ${s.n === s.of ? 'full' : s.n ? 'part' : ''} ${i === cur ? 'cur' : ''}" style="--p:${Math.round(100 * s.n / s.of)}%" title="${s.n} of ${s.of} done">${s.n === s.of ? '&#10003; ' : ''}${Math.round(100 * s.n / s.of)}%</span>`;
   const itLink = p => {
     const it = p.inside_track_id != null && S.data.it[String(p.inside_track_id)];
     if (!it) return '';
@@ -132,7 +132,7 @@ function fileList(p, key) {
 function tplButton(tkey) {
   const ts = (S.data.templates[tkey] || []).filter(t => t.ok);
   if (!(tkey in S.data.templates)) return '';
-  if (!ts.length) return `<span class="mini off" title="No template on file yet">No template yet</span>`;
+  if (!ts.length) return '';
   const link = t => `<a href="/abacus3/template/${tkey}/${t.n}">${esc(t.name.replace(/\.docx$/i, '').replace(/^InsiderPro-/, '').replace(/-/g, ' '))}</a>`;
   if (ts.length === 1) return `<a class="mini" href="/abacus3/template/${tkey}/${ts[0].n}" title="Download ${esc(ts[0].name)}">Template</a>`;
   return `<details class="tpl"><summary class="mini">Templates (${ts.length})</summary><div class="tpl-list">${ts.map(link).join('')}</div></details>`;
