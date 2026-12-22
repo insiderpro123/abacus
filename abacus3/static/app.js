@@ -238,7 +238,7 @@ function renderMonday() {
       <td class="l">${fl.map(([c, t]) => `<span class="flag ${c}">${esc(t)}</span>`).join('')}</td>
       <td class="l now">${now(p)}</td></tr>`;
   };
-  $('#list').innerHTML = `<div class="mon-head"><b>Monday</b><span class="sub">Each live project in one line, from the latest meeting notes. Click a project to open it.</span></div>
+  $('#list').innerHTML = `<div class="mon-head"><b>Overview</b><span class="sub">Each live project in one line, from the latest meeting notes. Click a project to open it.</span></div>
     <table class="montab"><thead><tr><th class="l">Project</th><th class="l">Where it is</th><th class="l">Needs a look</th><th class="l">Now</th></tr></thead><tbody>
     ${order.map(g => { const ps = live.filter(p => stageOf(p) === g).sort((a, b) => (datesOf(a).end || '9999').localeCompare(datesOf(b).end || '9999') || a.customer.localeCompare(b.customer));
       return ps.length ? `<tr class="grp"><td class="l" colspan="4"><b>${g}</b><span class="gc">${ps.length}</span></td></tr>` + ps.map(row).join('') : ''; }).join('')}
