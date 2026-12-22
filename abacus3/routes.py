@@ -648,6 +648,30 @@ def api_share(pid):
     return jsonify({"id": pid, "data": payload(data)})
 
 
+@bp.put(f"{API}/packages/<int:pid>/status")
+def api_status(pid):
+    """Where the project is, in one plain line: {text, source (e.g. a Jamie meeting), date}."""
+    body = request.get_json(force=True) or {}
+    text = " ".join(str(body.get("text") or "").split())[:300]
+    source = " ".join(str(body.get("source") or "").split())[:120]
+    date = _date(body.get("date")) or store.today()
+
+    def go(data):
+        p = _find(data, pid)
+        if p is None:
+            return False
+        new = {"text": text, "source": source, "date": date, "who": store.who()} if text else None
+        if (p.get("status") or {}).get("text") != text:
+            p["status"] = new
+            store.log(data, "Status set", p, text or "cleared")
+        return True
+
+    ok, data = store.mutate(go)
+    if not ok:
+        return jsonify({"error": "That package no longer exists."}), 404
+    return jsonify({"id": pid, "data": payload(data)})
+
+
 @bp.put(f"{API}/sg")
 def api_sg():
     """Tick or untick SG1/SG2/SG3 on a savings area: {id, sid, key: "SG1", done}."""

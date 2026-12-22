@@ -84,6 +84,7 @@ function list() {
 function render() {
   document.querySelectorAll('#view button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
   if (S.view === 'changes') return renderChanges();
+  if (S.view === 'monday') return renderMonday();
   const steps = S.data.steps, rows = list();
   const at = new Array(steps.length + 1).fill(0);
   let pipe = 0;
@@ -175,6 +176,8 @@ function detail(p, s) {
   const showSubs = !isLocked(p, 1) || subs.length;   // open once Discover is (opportunities found become savings areas)
   return `<tr class="det"><td colspan="${steps.length + 2}">
     ${stageOf(p) === 'Pipeline' ? '<div class="pipe-note">Pipeline: possible work. Only Kick-off is open; steps 2 to 5 unlock when it moves to Assessment or Execution in Inside Track. If the work was found during discovery, click <b>Found here</b> on Discover to open it now.</div>' : ''}
+    <div class="where"><label><b>Where it is</b><textarea data-status="${p.id}" rows="2" maxlength="300" placeholder="One plain line: what is happening now">${esc((p.status || {}).text || '')}</textarea></label>
+      ${(p.status || {}).text ? `<span class="sub">${(p.status.source ? esc(p.status.source) + ', ' : '')}${dmy(p.status.date)}</span>` : ''}</div>
     <div class="det-head"><span class="sub">${esc(dates)}${p.notes ? `${dates ? ' · ' : ''}${esc(p.notes)}` : ''}</span>
       <span class="spacer"></span>
       <button class="btn btn-ghost btn-sm" data-act="edit" data-id="${p.id}">Edit</button>
@@ -201,6 +204,45 @@ function detail(p, s) {
         </tbody></table>` : ''}
       <div class="subadd"><input data-subname="${p.id}" placeholder="New savings area, e.g. Medical bags" maxlength="80"><button class="btn btn-ghost btn-sm" data-subadd="${p.id}">Add savings area</button></div></div>` : ''}
   </td></tr>`;
+}
+// Monday: every live project in one line (from the meeting notes), with what needs a look
+const DAYMS = 86400000;
+function daysTo(iso) { return iso ? Math.round((new Date(iso + 'T00:00:00') - new Date(S.data.today + 'T00:00:00')) / DAYMS) : null; }
+function lastMove(p) {
+  const c = S.data.changes.find(x => x.id === p.id);
+  return c ? c.when.slice(0, 10) : (p.created || '').slice(0, 10);
+}
+function flagsOf(p) {
+  const g = stageOf(p), f = [];
+  for (const sb of (p.subs || [])) {
+    const sg = sb.sg || {};
+    if (sg.SG1 && !sg.SG2) f.push(['blue', `${sb.name}: waiting for SG2`]);
+    else if (sg.SG2 && !sg.SG3) f.push(['blue', `${sb.name}: waiting for SG3`]);
+  }
+  const quiet = -daysTo(lastMove(p));
+  if (TIMED.includes(g) && quiet >= 21) f.push(['grey', `No ticks for ${fmtSpan(quiet)}`]);
+  return f;
+}
+function renderMonday() {
+  $('#steps').hidden = true;
+  const order = ['Execution', 'Assessment', 'Collecting', 'Pipeline'];
+  const q = S.q.toLowerCase();
+  const live = S.data.packages.filter(p => !p.closed && order.includes(stageOf(p)) &&
+    (!q || `${p.customer} ${p.name} ${p.owner} ${(p.status || {}).text || ''}`.toLowerCase().includes(q)));
+  const now = p => { const g = stageOf(p), it = S.data.it[String(p.inside_track_id)];
+    return g === 'Pipeline' ? (it && it.confidence != null ? `<span class="mon-conf">${Math.round(it.confidence)}% likely</span>` : '') : TIMED.includes(g) ? timeLeft(p) : `<span class="mon-conf">${esc(g)}</span>`; };
+  const row = p => {
+    const st = p.status || {}, fl = flagsOf(p);
+    return `<tr class="mon" data-goto="${p.id}"><td class="l"><b>${esc(p.customer)}</b><div class="sub">${esc(p.name)}${p.owner ? ` · ${esc(p.owner)}` : ''}</div></td>
+      <td class="l mon-st">${st.text ? `${esc(st.text)}<div class="sub">${st.source ? `${esc(st.source)}, ` : ''}${dmy(st.date)}</div>` : '<span class="sub">No update yet</span>'}</td>
+      <td class="l">${fl.map(([c, t]) => `<span class="flag ${c}">${esc(t)}</span>`).join('')}</td>
+      <td class="l now">${now(p)}</td></tr>`;
+  };
+  $('#list').innerHTML = `<div class="mon-head"><b>Monday</b><span class="sub">Each live project in one line, from the latest meeting notes. Click a project to open it.</span></div>
+    <table class="montab"><thead><tr><th class="l">Project</th><th class="l">Where it is</th><th class="l">Needs a look</th><th class="l">Now</th></tr></thead><tbody>
+    ${order.map(g => { const ps = live.filter(p => stageOf(p) === g).sort((a, b) => (datesOf(a).end || '9999').localeCompare(datesOf(b).end || '9999') || a.customer.localeCompare(b.customer));
+      return ps.length ? `<tr class="grp"><td class="l" colspan="4"><b>${g}</b><span class="gc">${ps.length}</span></td></tr>` + ps.map(row).join('') : ''; }).join('')}
+    </tbody></table>`;
 }
 function renderChanges() {
   $('#steps').hidden = true;
@@ -275,6 +317,13 @@ function wire() {
   $('#q').addEventListener('input', e => { S.q = e.target.value; render(); });
   $('#addBtn').addEventListener('click', () => openForm(null));
   $('#list').addEventListener('click', async e => {
+    const go = e.target.closest('[data-goto]');
+    if (go) {
+      const p = S.data.packages.find(x => x.id === Number(go.dataset.goto));
+      S.view = 'current'; S.open = p.id; S.shut.delete(stageOf(p)); render();
+      document.querySelector(`tr.pk[data-id="${p.id}"]`)?.scrollIntoView({block: 'center'});
+      return;
+    }
     const act = e.target.closest('[data-act]');
     if (act) {
       const p = S.data.packages.find(x => x.id === Number(act.dataset.id));
@@ -324,6 +373,11 @@ function wire() {
   $('#list').addEventListener('change', async e => {
     const t = e.target;
     if (t.dataset.attach) { upload(t); return; }
+    if (t.dataset.status) {
+      try { setData((await api('PUT', `/api/abacus3/packages/${t.dataset.status}/status`, {text: t.value, source: 'Edited on Abacus'})).data); render(); }
+      catch (err) { toast(err.message, true); }
+      return;
+    }
     if (t.dataset.money || t.dataset.share) {
       try {
         const j = t.dataset.money
