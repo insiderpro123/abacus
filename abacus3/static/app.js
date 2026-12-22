@@ -88,11 +88,6 @@ function render() {
   const at = new Array(steps.length + 1).fill(0);
   let pipe = 0;
   const st = new Map(rows.map(p => { const s = state(p); if (stageOf(p) === 'Pipeline') pipe++; else at[s.cur]++; return [p.id, s]; }));
-  const mt = money(rows.filter(p => !p.closed));
-  $('#money').hidden = false;
-  $('#money').innerHTML = [['found', 'Found', 'Savings found at SG1, a year'], ['agreed', 'Agreed', 'Savings the client agreed at SG2, a year'],
-    ['delivered', 'Delivered', 'Savings delivered at SG3, a year'], ['share', 'Our share', 'Gain share on delivered savings']].map(([k, l, tip]) =>
-    `<div class="mt mt-${k}" title="${tip}"><span class="ml">${l}</span><span class="mv">${mt[k] == null ? '<span class="mb">Not entered</span>' : gbp(mt[k])}</span></div>`).join('');
   $('#steps').hidden = false;
   $('#steps').innerHTML = `<div class="step pipe" data-tip="Possible work. The steps start once it moves to Assessment or Execution in Inside Track."><span class="n">&#9679;</span><b>Pipeline</b><span class="c">${pipe}</span></div>` + steps.map((s, i) => `<div class="step" data-tip="${esc(s.ticks.map(t => esc(t[1])).join('<br>'))}">
       <span class="n">${i + 1}</span><b>${esc(s.title)}</b><span class="c">${at[i]}</span></div>`).join('') +
@@ -209,7 +204,6 @@ function detail(p, s) {
 }
 function renderChanges() {
   $('#steps').hidden = true;
-  $('#money').hidden = true;
   const q = S.q.toLowerCase();
   const rows = S.data.changes.filter(c => !q || `${c.package} ${c.who} ${c.action} ${c.what}`.toLowerCase().includes(q));
   $('#list').innerHTML = rows.length ? `<table class="chg"><thead><tr><th class="l">When</th><th class="l">What</th><th class="l">Package</th><th class="l">Detail</th></tr></thead><tbody>
