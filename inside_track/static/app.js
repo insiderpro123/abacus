@@ -461,8 +461,8 @@ function detail(p) {
 function abacusLine(p) {
   if (!S.abacus) return '';
   const a = S.abacus[String(p.id)];
-  if (!a) return `<div class="dnote abl">Abacus 3.0: not tracked yet. <a href="/abacus3/#add-it=${p.id}">Add to Abacus</a></div>`;
-  return `<div class="dnote abl">Abacus 3.0: <b>${a.closed ? 'Closed' : esc(a.title)}</b>, ${a.n} of ${a.of} tasks done. <a href="/abacus3/#it=${p.id}">Open in Abacus</a></div>`;
+  if (!a) return `<div class="dnote abl">Abacus 3.0: not tracked yet. <a href="/abacus/#add-it=${p.id}">Add to Abacus</a></div>`;
+  return `<div class="dnote abl">Abacus 3.0: <b>${a.closed ? 'Closed' : esc(a.title)}</b>, ${a.n} of ${a.of} tasks done. <a href="/abacus/#it=${p.id}">Open in Abacus</a></div>`;
 }
 async function loadAbacus() {
   try {

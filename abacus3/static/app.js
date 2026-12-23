@@ -154,8 +154,8 @@ function tplButton(tkey) {
   const ts = (S.data.templates[tkey] || []).filter(t => t.ok);
   if (!(tkey in S.data.templates)) return '';
   if (!ts.length) return '';
-  const link = t => `<a href="/abacus3/template/${tkey}/${t.n}">${esc(t.name.replace(/\.docx$/i, '').replace(/^InsiderPro-/, '').replace(/-/g, ' '))}</a>`;
-  if (ts.length === 1) return `<a class="mini" href="/abacus3/template/${tkey}/${ts[0].n}" title="Download ${esc(ts[0].name)}">Template</a>`;
+  const link = t => `<a href="/abacus/template/${tkey}/${t.n}">${esc(t.name.replace(/\.docx$/i, '').replace(/^InsiderPro-/, '').replace(/-/g, ' '))}</a>`;
+  if (ts.length === 1) return `<a class="mini" href="/abacus/template/${tkey}/${ts[0].n}" title="Download ${esc(ts[0].name)}">Template</a>`;
   return `<details class="tpl"><summary class="mini">Templates (${ts.length})</summary><div class="tpl-list">${ts.map(link).join('')}</div></details>`;
 }
 function mIn(p, sb, field, label) {

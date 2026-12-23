@@ -3,7 +3,7 @@
 The old Abacus had 12 processes and 57 sub-steps, so every package was tracked differently
 and the method was hard to show or sell. Here every package follows STEPS below, 13 ticks in all.
 
-    page    /abacus3/
+    page    /abacus/      (/abacus3/, its first address, redirects here)
     API     /api/abacus3/...
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from flask import (Blueprint, abort, current_app, jsonify, redirect, render_temp
 
 from . import store
 
-bp = Blueprint("abacus3", __name__, static_folder="static", static_url_path="/abacus3/static",
+bp = Blueprint("abacus3", __name__, static_folder="static", static_url_path="/abacus/static",
                template_folder="templates")
 API = "/api/abacus3"
 
@@ -279,13 +279,20 @@ def _site_nav() -> bool:
 
 
 @bp.get("/abacus3/")
+@bp.get("/abacus3/<path:rest>")
+def old_address(rest=""):
+    """The page was at /abacus3/ until 23 Dec 2026: old links and bookmarks still land."""
+    return redirect("/abacus/" + rest)
+
+
+@bp.get("/abacus/")
 def index():
     if store.mode() == "db" and not store.has_data():
         return render_template("abacus3_load.html", site_nav=_site_nav(), error=None)
     return render_template("abacus3.html", site_nav=_site_nav())
 
 
-@bp.post("/abacus3/load")
+@bp.post("/abacus/load")
 def load_first():
     """The one-time load on the site: abacus_site_upload.json from make_site_upload.py (the PC's
     data, its attached forms and the templates). Refused once there is data."""
@@ -701,7 +708,7 @@ def api_sg():
 
 
 # ------------------------------------------------------------------ templates and filled-in forms
-@bp.get("/abacus3/template/<key>/<int:n>")
+@bp.get("/abacus/template/<key>/<int:n>")
 def template(key, n):
     raw = _tpl_bytes(key, n)
     if raw is None:
