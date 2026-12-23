@@ -5,7 +5,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dmy = iso => iso ? `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}` : '';
 const dmyhm = iso => `${dmy(iso)} ${iso.slice(11, 16)}`;
-const S = {data: null, view: 'current', q: '', open: null, edit: null, shut: new Set(['Collected'])};
+const S = {data: null, view: 'current', q: '', open: null, edit: null, shut: new Set(['Collected']), draft: {}};
 // packages grouped by their Inside Track 2.0 stage, as on Inside Track's Packages tab
 const STAGES = [['Pipeline', '#86B2EA'], ['Assessment', '#4C8FE0'], ['Execution', '#1663C7'], ['Collecting', '#12488C'], ['Collected', '#0B2A4A']];
 const NOLINK = 'Not in Inside Track';
@@ -113,7 +113,7 @@ function render() {
     const extra = `${stageOf(p) === 'Pipeline' && (p.opened || {}).discover ? ' · <span class="found-tag">Found in Discover</span>' : ''}${(p.subs || []).length ? ` · ${moneyLine(money([p])) || `${p.subs.length} savings area${p.subs.length === 1 ? '' : 's'}`}` : ''}${itLink(p)}`;
     let h = `<tr class="pk ${under ? 'under' : ''} ${open ? 'open' : ''} ${p.closed ? 'closed' : ''}" data-id="${p.id}">
       <td class="l">${under ? `<b>${esc(p.name)}</b><div class="sub">${esc(p.owner || '')}${p.owner ? extra : extra.replace(/^ · /, '')}`
-        : `<b>${esc(p.customer)}</b><div class="sub">${esc(p.name)}${p.owner ? ` · ${esc(p.owner)}` : ''}${extra}`}</div></td>
+        : `<b>${esc(p.customer)}</b><div class="sub">${esc(p.name)}${p.owner ? ` · ${esc(p.owner)}` : ''}${extra}`}</div>${nextLine(p)}</td>
       ${s.steps.map((x, i) => `<td>${isLocked(p, i) ? LOCK : dot(x, i, s.cur)}</td>`).join('')}
       <td class="l now ${fin ? 'fin' : ''}">${p.closed ? 'Closed' : conf(p) != null ? winPill(conf(p)) : TIMED.includes(stageOf(p)) ? timeLeft(p) : fin ? 'Finished' : esc(steps[s.cur].title)}</td></tr>`;
     if (open) h += detail(p, s);
@@ -176,6 +176,7 @@ function detail(p, s) {
   const showSubs = !isLocked(p, 1) || subs.length;   // open once Discover is (opportunities found become savings areas)
   return `<tr class="det"><td colspan="${steps.length + 2}">
     ${stageOf(p) === 'Pipeline' ? '<div class="pipe-note">Pipeline: possible work. Only Kick-off is open; steps 2 to 5 unlock when it moves to Assessment or Execution in Inside Track. If the work was found during discovery, click <b>Found here</b> on Discover to open it now.</div>' : ''}
+    ${nextForm(p)}
     <div class="where"><label><b>Where it is</b><textarea data-status="${p.id}" rows="2" maxlength="300" placeholder="One plain line: what is happening now">${esc((p.status || {}).text || '')}</textarea></label>
       ${(p.status || {}).text ? `<span class="sub">${(p.status.source ? esc(p.status.source) + ', ' : '')}${dmy(p.status.date)}</span>` : ''}</div>
     <div class="det-head"><span class="sub">${esc(dates)}${p.notes ? `${dates ? ' · ' : ''}${esc(p.notes)}` : ''}</span>
@@ -212,8 +213,39 @@ function lastMove(p) {
   const c = S.data.changes.find(x => x.id === p.id);
   return c ? c.when.slice(0, 10) : (p.created || '').slice(0, 10);
 }
+// next step: what happens next, who does it and by when; red once the date has passed
+const nextOf = p => !p.closed && stageOf(p) !== 'Collected' && (p.next || {}).text ? p.next : null;
+const nextLate = p => { const n = nextOf(p); return n && n.date && n.date < S.data.today ? -daysTo(n.date) : 0; };
+function nextLine(p) {
+  const n = nextOf(p);
+  if (!n) return '';
+  const late = nextLate(p);
+  return `<div class="nx ${late ? 'late' : ''}"><b>Next</b> ${esc([n.text, n.who].filter(Boolean).join(', '))}${n.date ? `, <span class="nd">${dmy(n.date)}${late ? ` (${fmtSpan(late)} late)` : ''}</span>` : ''}</div>`;
+}
+function nextForm(p) {
+  if (p.closed || stageOf(p) === 'Collected') return '';
+  const n = {...(p.next || {}), ...(S.draft[p.id] || {})};
+  const people = [...new Set(S.data.packages.flatMap(x => [x.owner, (x.next || {}).who]).filter(Boolean))].sort();
+  return `<div class="nxf" data-nxf="${p.id}">
+    <label class="w"><b>Next step</b><input data-nx="text" maxlength="200" value="${esc(n.text || '')}" placeholder="What happens next"></label>
+    <label><b>Who</b><input data-nx="who" maxlength="80" list="nxPeople" value="${esc(n.who || '')}" placeholder="Name"></label>
+    <label><b>By when</b><input data-nx="date" type="date" value="${esc(n.date || '')}"></label>
+    <button class="btn btn-primary btn-sm" data-nxsave="${p.id}">Save</button>
+    ${(p.next || {}).text ? `<button class="btn btn-ghost btn-sm" data-nxdone="${p.id}" title="Finished: clears it, ready for the next one">Done</button>` : ''}
+    <datalist id="nxPeople">${people.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>`;
+}
+async function saveNext(pid, done) {
+  const box = document.querySelector(`[data-nxf="${pid}"]`), body = {done};
+  if (!done) box.querySelectorAll('[data-nx]').forEach(i => { body[i.dataset.nx] = i.value.trim(); });
+  try {
+    setData((await api('PUT', `/api/abacus3/packages/${pid}/next`, body)).data);
+    delete S.draft[pid]; render(); toast(done ? 'Done' : 'Saved');
+    if (done) document.querySelector(`[data-nxf="${pid}"] [data-nx="text"]`)?.focus();
+  } catch (err) { toast(err.message, true); }
+}
 function flagsOf(p) {
   const g = stageOf(p), f = [];
+  if (nextLate(p)) f.push(['red', `Next step ${fmtSpan(nextLate(p))} late`]);
   for (const sb of (p.subs || [])) {
     const sg = sb.sg || {};
     if (sg.SG1 && !sg.SG2) f.push(['blue', `${sb.name}: waiting for SG2`]);
@@ -234,7 +266,7 @@ function renderMonday() {
   const row = p => {
     const st = p.status || {}, fl = flagsOf(p);
     return `<tr class="mon" data-goto="${p.id}"><td class="l"><b>${esc(p.customer)}</b><div class="sub">${esc(p.name)}${p.owner ? ` · ${esc(p.owner)}` : ''}</div></td>
-      <td class="l mon-st">${st.text ? `${esc(st.text)}<div class="sub">${st.source ? `${esc(st.source)}, ` : ''}${dmy(st.date)}</div>` : '<span class="sub">No update yet</span>'}</td>
+      <td class="l mon-st">${st.text ? `${esc(st.text)}<div class="sub">${st.source ? `${esc(st.source)}, ` : ''}${dmy(st.date)}</div>` : '<span class="sub">No update yet</span>'}${nextLine(p) || (TIMED.includes(stageOf(p)) ? '<div class="sub nx-none">No next step set</div>' : '')}</td>
       <td class="l">${fl.map(([c, t]) => `<span class="flag ${c}">${esc(t)}</span>`).join('')}</td>
       <td class="l now">${now(p)}</td></tr>`;
   };
@@ -349,6 +381,8 @@ function wire() {
       catch (err) { toast(err.message, true); }
       return;
     }
+    const nb = e.target.closest('[data-nxsave],[data-nxdone]');
+    if (nb) { saveNext(Number(nb.dataset.nxsave || nb.dataset.nxdone), !!nb.dataset.nxdone); return; }
     const op = e.target.closest('[data-open]');
     if (op) {
       try { setData((await api('PUT', '/api/abacus3/open', {id: Number(op.dataset.id), step: op.dataset.open, open: op.dataset.on !== '1'})).data); render(); }
@@ -397,6 +431,12 @@ function wire() {
       setData(j.data); render();
     } catch (err) { t.checked = !t.checked; t.disabled = false; toast(err.message, true); }
   });
+  $('#list').addEventListener('input', e => {   // keep what is typed if something else redraws the page
+    if (!e.target.dataset.nx) return;
+    const id = e.target.closest('[data-nxf]').dataset.nxf;
+    (S.draft[id] = S.draft[id] || {})[e.target.dataset.nx] = e.target.value;
+  });
+  $('#list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.nx) saveNext(Number(e.target.closest('[data-nxf]').dataset.nxf), false); });
   $('#list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.subname) addSub(e.target.dataset.subname); });
   $('#dlg').addEventListener('submit', async e => {
     e.preventDefault();
